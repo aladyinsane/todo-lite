@@ -333,7 +333,8 @@ let fileExists = false;    // tasks.json existed when we last read or wrote it
 let lastModified = null;   // its lastModified then
 let dirty = false;         // there are edits not yet written to tasks.json
 let readOnly = false;      // true while a message screen is up: nothing is written
-let force = false;         // the next write overwrites the file even if it changed (Lauren chose "keep this page's version")
+let expectDisk;           // set when Lauren chose "keep this page's version": the file state she was shown.
+                           // The next write overwrites only if the file is still in that state.
 let saving = false;
 let saveTimer = null;
 let retryTimer = null;
@@ -385,6 +386,12 @@ async function readFile() {
   const parsed = JSON.parse(text);
   if (!Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) throw new Error("it is missing lists or tasks");
   if (!parsed.lists.length) parsed.lists.push({ id: newId(), name: "Tasks" });
+  // Fill in anything missing (e.g. after a hand edit), so the page can show every task.
+  parsed.tasks = parsed.tasks.filter((t) => t && typeof t === "object").map((t) => ({
+    steps: [], notes: "", due: null, myDay: null, done: false, completedAt: null, createdAt: new Date().toISOString(),
+    ...t, id: t.id || newId(), title: String(t.title ?? "(no title)"), listId: t.listId ?? parsed.lists[0].id,
+    steps: Array.isArray(t.steps) ? t.steps : [], notes: String(t.notes ?? ""),
+  }));
   return { data: parsed, lastModified: file.lastModified };
 }
 
@@ -395,14 +402,16 @@ async function writeFile() {
   saving = true;
   setStatus("Saving...");
   try {
+    const expect = expectDisk;
+    expectDisk = undefined;
     const onDisk = await diskState();
     const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
-    if (changed && !force) {
+    if (changed && !(expect !== undefined && onDisk === expect)) {
       saving = false;
-      await conflict(onDisk === null);
+      await conflict(onDisk);
       return;
     }
-    force = false;
+    await dailyBackup(); // the first write of a day keeps the file as it was before it
     const fh = await dir.getFileHandle(FILE, { create: true });
     const w = await fh.createWritable();
     await w.write(JSON.stringify(data, null, 2) + "\n");
@@ -411,7 +420,6 @@ async function writeFile() {
     fileExists = true;
     if (seq === editSeq) dirty = false;
     setStatus("Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
-    await dailyBackup();
   } catch (e) {
     // Edits stay in memory and marked unsaved; try again shortly.
     setStatus("Could not save (" + e.message + "). Trying again in 10 seconds. Do not close this tab.", true);
@@ -434,7 +442,9 @@ function save() {
 }
 
 // tasks.json changed or vanished outside the page while this page had unsaved edits. Stop and let Lauren choose.
-async function conflict(missing) {
+// onDisk is the file's state now: null if it is gone, else its lastModified.
+async function conflict(onDisk) {
+  const missing = onDisk === null;
   readOnly = true;
   setStatus("Not saved: waiting for your choice", true);
   let copyName = `tasks-conflict-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
@@ -443,8 +453,10 @@ async function conflict(missing) {
     await w.write(JSON.stringify(data, null, 2) + "\n");
     await w.close();
   } catch { copyName = ""; }
-  const keep = ["Keep this page's version", () => { hideGate(); readOnly = false; force = true; dirty = true; queueWrite(); }, !missing];
-  const saved = copyName ? `This page's version is also saved as ${copyName}. ` : "";
+  // If the file has changed again by the time Lauren clicks, the write finds that and asks again.
+  const keep = ["Keep this page's version", () => { hideGate(); readOnly = false; expectDisk = onDisk; dirty = true; queueWrite(); }, !missing];
+  const saved = copyName ? `This page's version is also saved as ${copyName}. `
+    : "Saving a copy of this page's version failed, so loading the file's version would lose your edits here. ";
   if (missing) {
     gate(`${FILE} is no longer in "${dir.name}" (it was moved, renamed or deleted outside this page). ` + saved +
       "Keep this page's version to save it as a new tasks.json.", [keep]);
@@ -457,15 +469,24 @@ async function conflict(missing) {
   }
 }
 
-// Once a day, copy tasks.json to backups/tasks-YYYY-MM-DD.json (only if that day's copy does not exist).
+// Once a day, copy tasks.json as it is on disk to backups/tasks-YYYY-MM-DD.json
+// (only if that day's copy does not exist, and only a non-empty file).
 async function dailyBackup() {
-  if (readOnly || TEST_MODE) return;
+  if (TEST_MODE) return;
   try {
     const bdir = await dir.getDirectoryHandle("backups", { create: true });
     const name = `tasks-${today()}.json`;
-    try { await bdir.getFileHandle(name); return; } catch { /* not there yet */ }
+    try {
+      await bdir.getFileHandle(name);
+      return;
+    } catch (e) {
+      if (e.name !== "NotFoundError") throw e;
+    }
+    let text;
+    try { text = await (await (await dir.getFileHandle(FILE)).getFile()).text(); } catch { return; }
+    if (!text.trim()) return;
     const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
-    await w.write(JSON.stringify(data, null, 2) + "\n");
+    await w.write(text);
     await w.close();
   } catch (e) {
     console.warn("Backup failed", e);
@@ -479,9 +500,11 @@ function setStatus(msg, isError = false) {
 }
 
 // Loads tasks.json and replaces what the page shows. Only called when there are no unsaved edits.
-// If an edit happens while the file is being read, the read is thrown away so the edit is kept
-// (its save then finds the file changed and asks).
+// The page is locked while the file is read, so no edit can land in the middle; any text box is
+// closed first so it cannot keep old text.
 async function load() {
+  document.activeElement?.blur?.();
+  $("app").inert = true;
   const seq = editSeq;
   let result;
   try {
@@ -492,7 +515,10 @@ async function load() {
       "Fix it or restore a copy from the backups folder, then try again.", [["Try again", openFile]]);
     return;
   }
-  if (seq !== editSeq) return;
+  if (seq !== editSeq) { // cannot happen through the page (it is locked); kept as a safety net
+    if ($("gate").hidden) $("app").inert = false;
+    return;
+  }
   data = result.data;
   fileExists = !result.isNew;
   lastModified = result.isNew ? null : result.lastModified;
@@ -523,8 +549,8 @@ async function checkForOutsideChanges() {
     const onDisk = await diskState();
     const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
     if (!changed || readOnly || saving || saveTimer) return;
-    if (dirty || seq !== editSeq) queueWrite();
-    else if (onDisk === null) { dirty = true; queueWrite(); } // file vanished: ask before making a new one
+    if (dirty || seq !== editSeq) queueWrite(); // the write finds the change and asks
+    else if (onDisk === null) setStatus(`${FILE} is missing from the folder. The page will ask before saving.`, true);
     else await load();
   } catch { /* ignore */ }
 }
