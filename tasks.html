@@ -402,6 +402,7 @@ async function writeFile() {
   saving = true;
   setStatus("Saving...");
   try {
+    await dailyBackup(); // the first write of a day keeps the file as it was before it
     const expect = expectDisk;
     expectDisk = undefined;
     const onDisk = await diskState();
@@ -411,7 +412,6 @@ async function writeFile() {
       await conflict(onDisk);
       return;
     }
-    await dailyBackup(); // the first write of a day keeps the file as it was before it
     const fh = await dir.getFileHandle(FILE, { create: true });
     const w = await fh.createWritable();
     await w.write(JSON.stringify(data, null, 2) + "\n");
@@ -519,14 +519,32 @@ async function load() {
     if ($("gate").hidden) $("app").inert = false;
     return;
   }
+  if (result.isNew) {
+    if (fileExists && $("gate").hidden) {
+      // The file vanished during a background reload (e.g. OneDrive replacing it). Keep what the page shows.
+      $("app").inert = false;
+      setStatus(`${FILE} is missing from the folder. The page will ask before saving.`, true);
+      return;
+    }
+    // No tasks.json: ask before starting a new one, in case OneDrive has not brought it down yet.
+    readOnly = true;
+    gate(`There is no ${FILE} in "${dir.name}". If OneDrive is still syncing, wait and try again. ` +
+      "Otherwise start a new, empty task list here.", [
+      ["Try again", openFile],
+      ["Start a new task list", () => {
+        data = emptyData(); fileExists = false; lastModified = null; readOnly = false;
+        hideGate(); render(); save(); setStatus("Started a new task list");
+      }, true],
+    ]);
+    return;
+  }
   data = result.data;
-  fileExists = !result.isNew;
-  lastModified = result.isNew ? null : result.lastModified;
+  fileExists = true;
+  lastModified = result.lastModified;
   dirty = false;
   readOnly = false;
   hideGate();
-  if (result.isNew) save();
-  setStatus(result.isNew ? "Started a new task list" : "Loaded");
+  setStatus("Loaded");
   if (!data.lists.some((l) => view.type === "list" && l.id === view.id) && view.type === "list") view = { type: "myday" };
   if (view.type === "tag" && !data.tasks.some((t) => tagsOf(t.title).includes(view.tag))) view = { type: "myday" };
   if (selectedId && !data.tasks.some((t) => t.id === selectedId)) selectedId = null;

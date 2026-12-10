@@ -7,6 +7,7 @@ A simple Microsoft To Do lookalike: one HTML file, no install, tasks saved to a 
 1. Copy `tasks.html` to a folder, for example `OneDrive\Tasks`.
 2. Open it in Microsoft Edge (or Chrome). Bookmark it.
 3. Click **Choose folder** and pick the folder where your tasks should live. Allow Edge to view and edit files there.
+4. The first time, click **Start a new task list**. (The page never creates `tasks.json` without asking, in case OneDrive is still bringing it down.)
 
 The page saves `tasks.json` in that folder, and once a day copies it to `backups\tasks-YYYY-MM-DD.json`. Next time you open the page, click **Open** and then allow access in Edge's prompt.
 
