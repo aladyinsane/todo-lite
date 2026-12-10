@@ -72,6 +72,11 @@
   #detail label { font-size: 12px; color: #605e5c; display: block; margin-bottom: 4px; }
   #dNotes { width: 100%; min-height: 120px; border: 0; resize: vertical; }
   #detail .wide { width: 100%; padding: 8px; border: 1px solid #edebe9; border-radius: 4px; background: #fff; text-align: left; }
+  .fld { margin: 8px 0; }
+  #detail label.inl { display: inline; font-size: 14px; color: #252423; margin: 0; }
+  .num { width: 56px; }
+  #rPreview { font-size: 12px; color: #605e5c; }
+  button.primary { border: 0; border-radius: 4px; background: #2564cf; color: #fff; padding: 6px 14px; }
   #detailFoot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #605e5c; }
   #dDelete { border: 0; background: none; color: #a4262c; }
 
@@ -127,6 +132,34 @@
       <div class="row"><input type="date" id="dDue"><button class="linkBtn" id="dDueClear">Clear</button></div>
     </div>
     <div class="card">
+      <label>Repeat</label>
+      <div class="row"><span id="rSummary" style="flex:1"></span><button class="linkBtn" id="rEdit"></button><button class="linkBtn" id="rRemove">Remove</button></div>
+      <form id="rForm" hidden>
+        <div class="fld">
+          <select id="rFreq"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
+        </div>
+        <div class="fld">
+          <label class="inl"><input type="radio" name="rMode" value="fixed"> On a schedule</label>
+          <label class="inl"><input type="radio" name="rMode" value="afterDone"> After I complete it</label>
+        </div>
+        <div class="fld">Every <input type="number" id="rInterval" min="1" max="99" class="num"> <span id="rUnit"></span><span id="rAfterText"> after completion</span></div>
+        <div class="fld" id="rDailyOpts"><label class="inl"><input type="checkbox" id="rWeekdays"> Every weekday (Mon to Fri) instead</label></div>
+        <div class="fld" id="rWeeklyOpts"></div>
+        <div class="fld" id="rMonthOpts">
+          <div id="rMonthWrap">In <select id="rMonth"></select></div>
+          <label class="inl"><input type="radio" name="rBy" value="day"> Day <input type="number" id="rDay" min="1" max="31" class="num"></label><br>
+          <label class="inl"><input type="radio" name="rBy" value="nth"> The <select id="rNth"></select> <select id="rKind"></select></label>
+        </div>
+        <div class="fld">Ends<br>
+          <label class="inl"><input type="radio" name="rEnd" value="never"> Never</label><br>
+          <label class="inl"><input type="radio" name="rEnd" value="count"> After <input type="number" id="rCount" min="1" max="999" class="num"> times</label><br>
+          <label class="inl"><input type="radio" name="rEnd" value="date"> By <input type="date" id="rEndDate"></label>
+        </div>
+        <div class="fld" id="rPreview"></div>
+        <div class="row"><button type="submit" class="primary">Save</button><button type="button" class="linkBtn" id="rCancel">Cancel</button></div>
+      </form>
+    </div>
+    <div class="card">
       <label for="dList">List</label>
       <select id="dList" class="wide"></select>
     </div>
@@ -162,6 +195,131 @@ const pad = (n) => String(n).padStart(2, "0");
 const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => dateStr(new Date());
 const fmtDate = (s) => new Date(s + "T00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
+// ==RECUR START== (tests/recur.test.mjs loads this block on its own)
+// Recurrence rules, modeled on Outlook Tasks. Dates are "YYYY-MM-DD" strings; math is done in UTC to avoid
+// daylight-saving surprises.
+// rule = {
+//   freq: "daily" | "weekly" | "monthly" | "yearly", interval: N, mode: "fixed" | "afterDone",
+//   weekdays: bool (daily: every weekday), days: [0..6] (weekly, 0 = Sunday),
+//   by: "day" | "nth", day: 1..31, nth: 1..4 or -1 (last), kind: "day" | "weekday" | "weekend" | "0".."6",
+//   month: 0..11 (yearly), start: date of the first occurrence (keeps "every N" aligned),
+//   end: { type: "never" | "count" | "date", count, date }, occurrence: which occurrence this task is (1 = first)
+// }
+const Recur = (() => {
+  const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const addDays = (s, n) => { const d = parse(s); d.setUTCDate(d.getUTCDate() + n); return fmt(d); };
+  const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
+  const dow = (s) => parse(s).getUTCDay();
+  const daysInMonth = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const ymd = (y, m, d) => fmt(new Date(Date.UTC(y, m, d)));
+  const addMonths = (s, n) => {
+    const d = parse(s);
+    const total = d.getUTCFullYear() * 12 + d.getUTCMonth() + n;
+    const y = Math.floor(total / 12), m = total % 12;
+    return ymd(y, m, Math.min(d.getUTCDate(), daysInMonth(y, m)));
+  };
+
+  const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const NTH_NAMES = { 1: "first", 2: "second", 3: "third", 4: "fourth", "-1": "last" };
+  const kindName = (k) => (k === "day" ? "day" : k === "weekday" ? "weekday" : k === "weekend" ? "weekend day" : DAY_NAMES[Number(k)]);
+
+  function kindMatches(kind, d) {
+    if (kind === "day") return true;
+    if (kind === "weekday") return d >= 1 && d <= 5;
+    if (kind === "weekend") return d === 0 || d === 6;
+    return Number(kind) === d;
+  }
+
+  // The date in month m of year y that the rule picks. Day 31 in a 30-day month means the last day, as in Outlook.
+  function dateInMonth(y, m, r) {
+    if (r.by !== "nth") return ymd(y, m, Math.min(r.day, daysInMonth(y, m)));
+    const matches = [];
+    for (let d = 1; d <= daysInMonth(y, m); d++) if (kindMatches(r.kind, new Date(Date.UTC(y, m, d)).getUTCDay())) matches.push(ymd(y, m, d));
+    return r.nth === -1 ? matches[matches.length - 1] : matches[r.nth - 1];
+  }
+
+  // The first scheduled date strictly after `after` (and not before the series start).
+  function nextAfter(r, after) {
+    const n = Math.max(1, r.interval | 0);
+    const start = r.start || addDays(after, 1);
+    if (r.freq === "daily") {
+      if (r.weekdays) {
+        let d = addDays(after < start ? addDays(start, -1) : after, 1);
+        while (dow(d) === 0 || dow(d) === 6) d = addDays(d, 1);
+        return d;
+      }
+      const gap = daysBetween(start, after);
+      return gap < 0 ? start : addDays(start, (Math.floor(gap / n) + 1) * n);
+    }
+    if (r.freq === "weekly") {
+      const days = r.days && r.days.length ? r.days : [dow(start)];
+      const anchor = addDays(start, -dow(start)); // Sunday of the start week
+      let d = addDays(after < start ? addDays(start, -1) : after, 1);
+      for (let i = 0; i < 7 * n + 7; i++, d = addDays(d, 1)) {
+        if (days.includes(dow(d)) && Math.floor(daysBetween(anchor, d) / 7) % n === 0) return d;
+      }
+      return null;
+    }
+    // monthly and yearly
+    const s = parse(start);
+    const startYM = s.getUTCFullYear() * 12 + s.getUTCMonth();
+    const a = parse(after < start ? start : after);
+    const fromYM = a.getUTCFullYear() * 12 + a.getUTCMonth();
+    const step = r.freq === "yearly" ? 12 * n : n;
+    for (let ym = fromYM; ym <= fromYM + step * 3 + 12; ym++) {
+      const y = Math.floor(ym / 12), m = ym % 12;
+      if ((ym - startYM) % step !== 0 && r.freq === "monthly") continue;
+      if (r.freq === "yearly" && (m !== r.month || (y - s.getUTCFullYear()) % n !== 0)) continue;
+      const c = dateInMonth(y, m, r);
+      if (c > after && c >= start) return c;
+    }
+    return null;
+  }
+
+  // First occurrence on or after a date: used when a rule is first set.
+  const firstOnOrAfter = (r, date) => (r.mode === "afterDone" ? date : nextAfter(r, addDays(date, -1)));
+
+  // The due date of the next task once this one is completed, or null when the series has ended.
+  function next(r, due, completedOn) {
+    const n = Math.max(1, r.interval | 0);
+    let d;
+    if (r.mode === "afterDone") {
+      d = r.freq === "daily" ? addDays(completedOn, n)
+        : r.freq === "weekly" ? addDays(completedOn, 7 * n)
+        : addMonths(completedOn, r.freq === "monthly" ? n : 12 * n);
+    } else {
+      d = nextAfter(r, due);
+    }
+    if (!d) return null;
+    if (r.end?.type === "count" && (r.occurrence || 1) >= r.end.count) return null;
+    if (r.end?.type === "date" && d > r.end.date) return null;
+    return d;
+  }
+
+  function describe(r) {
+    const n = Math.max(1, r.interval | 0);
+    const unit = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[r.freq];
+    const every = n === 1 ? `Every ${unit}` : `Every ${n} ${unit}s`;
+    let text;
+    if (r.mode === "afterDone") text = `${n} ${unit}${n === 1 ? "" : "s"} after each one is completed`;
+    else if (r.freq === "daily") text = r.weekdays ? "Every weekday" : every;
+    else if (r.freq === "weekly") text = `${every} on ${(r.days || []).slice().sort().map((d) => DAY_NAMES[d].slice(0, 3)).join(", ")}`;
+    else {
+      const which = r.by === "nth" ? `the ${NTH_NAMES[r.nth]} ${kindName(r.kind)}` : `day ${r.day}`;
+      text = r.freq === "monthly" ? `${every} on ${which}` : `${every} on ${which} of ${MONTH_NAMES[r.month]}`;
+      if (r.freq === "yearly" && r.by !== "nth") text = `${every} on ${MONTH_NAMES[r.month]} ${r.day}`;
+    }
+    if (r.end?.type === "count") text += `, ${r.end.count} times`;
+    if (r.end?.type === "date") text += `, until ${r.end.date}`;
+    return text;
+  }
+
+  return { nextAfter, firstOnOrAfter, next, describe, addDays, DAY_NAMES, MONTH_NAMES, NTH_NAMES, kindName };
+})();
+// ==RECUR END==
 
 // ---------- storage ----------
 // The folder handle is kept in IndexedDB so the page can reopen the same folder next time.
@@ -366,6 +524,21 @@ function addTask(title) {
 function toggleDone(t) {
   t.done = !t.done;
   t.completedAt = t.done ? new Date().toISOString() : null;
+  // Completing a repeating task creates the next one (once: unticking and reticking does not make another).
+  if (t.done && t.recurrence && !t.nextId) {
+    const r = t.recurrence;
+    const due = Recur.next(r, t.due || today(), today());
+    if (due) {
+      const n = {
+        ...t, id: newId(), done: false, completedAt: null, due, myDay: null, nextId: undefined,
+        steps: t.steps.map((s) => ({ ...s, id: newId(), done: false })),
+        recurrence: { ...r, occurrence: (r.occurrence || 1) + 1 },
+        createdAt: new Date().toISOString(),
+      };
+      data.tasks.push(n);
+      t.nextId = n.id;
+    }
+  }
   save(); render();
 }
 
@@ -420,6 +593,7 @@ function taskRow(t, showList = view.type !== "list") {
   if (inMyDay(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
+  if (t.recurrence && !t.done) meta.append(el("span", { textContent: "\u{1F501} " + Recur.describe(t.recurrence), title: "Repeats" }));
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
   const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
     check, el("div", { className: "body" }, el("div", { className: "title" }, titleNode(t.title)), meta));
@@ -468,6 +642,10 @@ function renderDetail() {
   }));
   $("dMyDay").textContent = inMyDay(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
   $("dDue").value = t.due || "";
+  $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
+  $("rEdit").textContent = t.recurrence ? "Edit" : "Set";
+  $("rRemove").hidden = !t.recurrence;
+  if ($("rForm").dataset.task !== t.id) $("rForm").hidden = true;
   $("dList").replaceChildren(...data.lists.map((l) => el("option", { value: l.id, textContent: l.name, selected: l.id === t.listId })));
   if (document.activeElement !== $("dNotes")) $("dNotes").value = t.notes;
   $("dCreated").textContent = "Created " + new Date(t.createdAt).toLocaleDateString();
@@ -546,6 +724,119 @@ $("dDelete").onclick = () => {
   data.tasks = data.tasks.filter((x) => x !== t);
   selectedId = null;
   save(); render();
+};
+
+// ---------- repeat editor ----------
+const radio = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
+const setRadio = (name, value) => { for (const r of document.querySelectorAll(`input[name=${name}]`)) r.checked = r.value === value; };
+
+// Fill the fixed choices once.
+$("rWeeklyOpts").append(...Recur.DAY_NAMES.map((d, i) =>
+  el("label", { className: "inl" }, el("input", { type: "checkbox", value: i, className: "rDay" }), " " + d.slice(0, 3) + " ")));
+$("rMonth").append(...Recur.MONTH_NAMES.map((m, i) => el("option", { value: i, textContent: m })));
+$("rNth").append(...[1, 2, 3, 4, -1].map((n) => el("option", { value: n, textContent: Recur.NTH_NAMES[n] })));
+$("rKind").append(...["day", "weekday", "weekend", "0", "1", "2", "3", "4", "5", "6"].map((k) => el("option", { value: k, textContent: Recur.kindName(k) })));
+
+function openRepeatForm() {
+  const t = sel();
+  const base = t.due || today();
+  const b = new Date(base + "T00:00");
+  const r = t.recurrence || {
+    freq: "weekly", interval: 1, mode: "fixed", weekdays: false, days: [b.getDay()],
+    by: "day", day: b.getDate(), nth: Math.min(4, Math.ceil(b.getDate() / 7)), kind: String(b.getDay()), month: b.getMonth(),
+    end: { type: "never" },
+  };
+  $("rFreq").value = r.freq;
+  setRadio("rMode", r.mode || "fixed");
+  $("rInterval").value = r.interval || 1;
+  $("rWeekdays").checked = !!r.weekdays;
+  for (const c of document.querySelectorAll(".rDay")) c.checked = (r.days || []).includes(Number(c.value));
+  $("rMonth").value = r.month ?? b.getMonth();
+  setRadio("rBy", r.by || "day");
+  $("rDay").value = r.day || b.getDate();
+  $("rNth").value = r.nth ?? 1;
+  $("rKind").value = r.kind ?? String(b.getDay());
+  setRadio("rEnd", r.end?.type || "never");
+  $("rCount").value = r.end?.count || 10;
+  $("rEndDate").value = r.end?.date || "";
+  $("rForm").dataset.task = t.id;
+  $("rForm").hidden = false;
+  refreshRepeatForm();
+}
+
+function readRepeatForm() {
+  const freq = $("rFreq").value;
+  const r = {
+    freq, interval: Math.max(1, Math.min(99, parseInt($("rInterval").value, 10) || 1)), mode: radio("rMode"),
+    weekdays: $("rWeekdays").checked,
+    days: [...document.querySelectorAll(".rDay:checked")].map((c) => Number(c.value)),
+    by: radio("rBy"), day: Math.max(1, Math.min(31, parseInt($("rDay").value, 10) || 1)),
+    nth: Number($("rNth").value), kind: $("rKind").value, month: Number($("rMonth").value),
+    end: { type: radio("rEnd") },
+  };
+  if (r.end.type === "count") r.end.count = Math.max(1, parseInt($("rCount").value, 10) || 1);
+  if (r.end.type === "date") r.end.date = $("rEndDate").value;
+  // Keep only the fields this kind of rule uses.
+  if (r.mode === "afterDone") { delete r.weekdays; delete r.days; delete r.by; delete r.day; delete r.nth; delete r.kind; delete r.month; }
+  else {
+    if (freq !== "daily") delete r.weekdays;
+    if (freq !== "weekly") delete r.days;
+    if (freq !== "monthly" && freq !== "yearly") { delete r.by; delete r.day; delete r.nth; delete r.kind; }
+    if (freq !== "yearly") delete r.month;
+    if (r.by === "day") { delete r.nth; delete r.kind; } else if (r.by) delete r.day;
+    if (r.weekdays) r.interval = 1;
+  }
+  return r;
+}
+
+// Show only the options that apply, and preview the next dates.
+function refreshRepeatForm() {
+  const freq = $("rFreq").value;
+  const after = radio("rMode") === "afterDone";
+  const n = parseInt($("rInterval").value, 10) || 1;
+  $("rUnit").textContent = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[freq] + (n === 1 ? "" : "s");
+  $("rAfterText").hidden = !after;
+  $("rDailyOpts").hidden = after || freq !== "daily";
+  $("rWeeklyOpts").hidden = after || freq !== "weekly";
+  $("rMonthOpts").hidden = after || (freq !== "monthly" && freq !== "yearly");
+  $("rMonthWrap").hidden = freq !== "yearly";
+  $("rInterval").disabled = !after && freq === "daily" && $("rWeekdays").checked;
+
+  const r = readRepeatForm();
+  let msg = Recur.describe(r) + ".";
+  if (r.freq === "weekly" && r.mode === "fixed" && !r.days.length) msg = "Pick at least one day.";
+  else if (r.end.type === "date" && !r.end.date) msg = "Pick an end date.";
+  else if (r.mode === "fixed") {
+    const base = sel().due || today();
+    r.start = base;
+    const dates = [Recur.firstOnOrAfter(r, base)];
+    r.start = dates[0];
+    while (dates.length < 4 && dates[dates.length - 1]) {
+      r.occurrence = dates.length;
+      dates.push(Recur.next(r, dates[dates.length - 1], dates[dates.length - 1]));
+    }
+    msg += " Next: " + dates.filter(Boolean).map(fmtDate).join(", ");
+  }
+  $("rPreview").textContent = msg;
+}
+
+$("rEdit").onclick = openRepeatForm;
+$("rCancel").onclick = () => { $("rForm").hidden = true; };
+$("rForm").oninput = refreshRepeatForm;
+$("rForm").onchange = refreshRepeatForm;
+$("rRemove").onclick = () => update(sel(), { recurrence: null });
+$("rForm").onsubmit = (e) => {
+  e.preventDefault();
+  const t = sel();
+  const r = readRepeatForm();
+  if (r.freq === "weekly" && r.mode === "fixed" && !r.days.length) return;
+  if (r.end.type === "date" && !r.end.date) return;
+  const base = t.due || today();
+  r.occurrence = t.recurrence?.occurrence || 1;
+  r.start = base;
+  if (r.mode === "fixed") r.start = Recur.firstOnOrAfter(r, base);
+  $("rForm").hidden = true;
+  update(t, { recurrence: r, due: r.start });
 };
 
 start();
