@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: #252423; background: #faf9f8; }
+  button { font: inherit; cursor: pointer; }
+  input, textarea, select { font: inherit; }
+  #app { display: flex; height: 100vh; }
+
+  /* Sidebar */
+  #sidebar { width: 240px; background: #fff; border-right: 1px solid #edebe9; display: flex; flex-direction: column; }
+  #sidebar nav { padding: 8px 0; }
+  .navItem { display: flex; justify-content: space-between; width: 100%; padding: 8px 16px; border: 0; background: none; text-align: left; color: #252423; }
+  .navItem:hover { background: #f3f2f1; }
+  .navItem.active { background: #eff6fc; font-weight: 600; }
+  .navItem .count { color: #605e5c; font-weight: 400; }
+  #sidebar hr { border: 0; border-top: 1px solid #edebe9; margin: 0 16px; }
+  #newList { padding: 8px 16px; }
+  #newList input { width: 100%; border: 0; padding: 6px 0; background: none; color: #2564cf; }
+  #newList input::placeholder { color: #2564cf; }
+  #fileStatus { margin-top: auto; padding: 10px 16px; font-size: 12px; color: #605e5c; border-top: 1px solid #edebe9; }
+  #fileStatus.error { color: #a4262c; }
+
+  /* Main */
+  #main { flex: 1; overflow-y: auto; padding: 24px 32px; }
+  #viewHeader { display: flex; align-items: baseline; gap: 12px; }
+  #viewTitle { margin: 0; font-size: 22px; color: #2564cf; }
+  #viewSub { color: #605e5c; }
+  #viewHeader .spacer { flex: 1; }
+  .linkBtn { border: 0; background: none; color: #605e5c; padding: 4px 6px; border-radius: 4px; }
+  .linkBtn:hover { background: #edebe9; }
+  #addTask { margin: 16px 0 8px; }
+  #addTask input { width: 100%; padding: 12px 14px; border: 1px solid #edebe9; border-radius: 4px; background: #fff; }
+  ul.tasks { list-style: none; margin: 0; padding: 0; }
+  .task { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; margin: 2px 0; background: #fff; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,.08); cursor: pointer; }
+  .task:hover { background: #f3f2f1; }
+  .task.selected { background: #eff6fc; }
+  .check { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid #605e5c; border-radius: 50%; background: #fff; padding: 0; color: #fff; font-size: 11px; line-height: 15px; }
+  .check:hover { border-color: #2564cf; }
+  .check.on { background: #2564cf; border-color: #2564cf; }
+  .task .body { flex: 1; min-width: 0; }
+  .task.done .title { text-decoration: line-through; color: #605e5c; }
+  .meta { font-size: 12px; color: #605e5c; display: flex; flex-wrap: wrap; gap: 0 10px; }
+  .meta .overdue { color: #a4262c; }
+  #completedBox { margin-top: 16px; }
+  #completedBox summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
+  .empty { color: #605e5c; padding: 24px 0; }
+  .groupHead { margin: 18px 0 4px; font-weight: 600; color: #2564cf; }
+
+  /* Detail pane */
+  #detail { width: 340px; background: #f3f2f1; border-left: 1px solid #edebe9; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  #detail[hidden] { display: none; }
+  .card { background: #fff; border-radius: 4px; padding: 10px 12px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  #dTitle { flex: 1; border: 0; font-size: 16px; font-weight: 600; padding: 4px 0; }
+  #dSteps { list-style: none; margin: 6px 0 0; padding: 0; }
+  #dSteps li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+  #dSteps li span { flex: 1; }
+  #dSteps li.done span { text-decoration: line-through; color: #605e5c; }
+  #dSteps .del { border: 0; background: none; color: #605e5c; }
+  #addStep input { width: 100%; border: 0; padding: 6px 0; color: #2564cf; }
+  #addStep input::placeholder { color: #2564cf; }
+  #detail label { font-size: 12px; color: #605e5c; display: block; margin-bottom: 4px; }
+  #dNotes { width: 100%; min-height: 120px; border: 0; resize: vertical; }
+  #detail .wide { width: 100%; padding: 8px; border: 1px solid #edebe9; border-radius: 4px; background: #fff; text-align: left; }
+  #detailFoot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #605e5c; }
+  #dDelete { border: 0; background: none; color: #a4262c; }
+
+  /* Gate */
+  #gate { position: fixed; inset: 0; background: #faf9f8; display: flex; align-items: center; justify-content: center; }
+  #gate[hidden] { display: none; }
+  #gate .box { max-width: 420px; text-align: center; }
+  #gate button { margin: 6px; padding: 10px 18px; border: 0; border-radius: 4px; background: #2564cf; color: #fff; }
+  #gate button.secondary { background: #edebe9; color: #252423; }
+  #gateMsg { color: #605e5c; }
+  #testBanner { background: #fff4ce; padding: 4px 16px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="testBanner" hidden>Test mode: tasks are kept in this browser's private storage, not in a file.</div>
+<div id="app">
+  <aside id="sidebar">
+    <nav id="smartNav"></nav>
+    <hr>
+    <nav id="listNav"></nav>
+    <form id="newList"><input placeholder="+ New list" aria-label="New list"></form>
+    <div id="fileStatus"></div>
+  </aside>
+
+  <main id="main">
+    <div id="viewHeader">
+      <h1 id="viewTitle"></h1>
+      <span id="viewSub"></span>
+      <span class="spacer"></span>
+      <button class="linkBtn" id="renameList">Rename list</button>
+      <button class="linkBtn" id="deleteList">Delete list</button>
+    </div>
+    <form id="addTask"><input placeholder="+ Add a task" aria-label="Add a task"></form>
+    <ul class="tasks" id="openTasks"></ul>
+    <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><ul class="tasks" id="doneTasks"></ul></details>
+  </main>
+
+  <section id="detail" hidden>
+    <div class="card">
+      <div class="row">
+        <button class="check" id="dCheck" aria-label="Complete"></button>
+        <input id="dTitle" aria-label="Title">
+        <button class="linkBtn" id="dClose" aria-label="Close">&#10005;</button>
+      </div>
+      <ul id="dSteps"></ul>
+      <form id="addStep"><input placeholder="+ Add step" aria-label="Add step"></form>
+    </div>
+    <div class="card"><button class="wide" id="dMyDay"></button></div>
+    <div class="card">
+      <label for="dDue">Due date</label>
+      <div class="row"><input type="date" id="dDue"><button class="linkBtn" id="dDueClear">Clear</button></div>
+    </div>
+    <div class="card">
+      <label for="dList">List</label>
+      <select id="dList" class="wide"></select>
+    </div>
+    <div class="card">
+      <label for="dNotes">Notes</label>
+      <textarea id="dNotes" placeholder="Add a note"></textarea>
+    </div>
+    <div id="detailFoot"><span id="dCreated"></span><button id="dDelete">Delete task</button></div>
+  </section>
+</div>
+
+<div id="gate">
+  <div class="box">
+    <h2>Tasks</h2>
+    <p id="gateMsg">Loading...</p>
+    <div id="gateButtons"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  Object.assign(n, props);
+  for (const k of kids) n.append(k);
+  return n;
+};
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const pad = (n) => String(n).padStart(2, "0");
+const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => dateStr(new Date());
+const fmtDate = (s) => new Date(s + "T00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+
+// ---------- storage ----------
+// The folder handle is kept in IndexedDB so the page can reopen the same folder next time.
+const TEST_MODE = new URLSearchParams(location.search).has("test");
+const FILE = "tasks.json";
+let dir = null;            // folder handle
+let lastModified = 0;      // tasks.json lastModified after our last read or write
+let saveTimer = null;
+let saving = false;
+let readOnly = false;      // set if tasks.json could not be parsed: never overwrite it
+
+function idb(op, value) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("todo-lite", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const tx = req.result.transaction("kv", op === "get" ? "readonly" : "readwrite");
+      const store = tx.objectStore("kv");
+      const r = op === "get" ? store.get("dir") : store.put(value, "dir");
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    };
+  });
+}
+
+function emptyData() {
+  return { version: 1, lists: [{ id: newId(), name: "Tasks" }], tasks: [] };
+}
+
+async function readFile() {
+  const fh = await dir.getFileHandle(FILE, { create: true });
+  const file = await fh.getFile();
+  const text = await file.text();
+  lastModified = file.lastModified;
+  if (!text.trim()) return emptyData();
+  const parsed = JSON.parse(text); // throws on bad JSON; caller handles it
+  if (!Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) throw new Error("tasks.json is missing lists or tasks");
+  if (!parsed.lists.length) parsed.lists.push({ id: newId(), name: "Tasks" });
+  return parsed;
+}
+
+async function writeFile() {
+  if (readOnly) return;
+  saving = true;
+  setStatus("Saving...");
+  try {
+    const fh = await dir.getFileHandle(FILE, { create: true });
+    const w = await fh.createWritable();
+    await w.write(JSON.stringify(data, null, 2) + "\n");
+    await w.close();
+    lastModified = (await fh.getFile()).lastModified;
+    setStatus("Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  } catch (e) {
+    setStatus("Could not save: " + e.message, true);
+  } finally {
+    saving = false;
+  }
+}
+
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; writeFile(); }, 300);
+}
+
+// Once a day, copy tasks.json to backups/tasks-YYYY-MM-DD.json (only if that day's copy does not exist).
+async function dailyBackup() {
+  if (readOnly || TEST_MODE) return;
+  try {
+    const bdir = await dir.getDirectoryHandle("backups", { create: true });
+    const name = `tasks-${today()}.json`;
+    try { await bdir.getFileHandle(name); return; } catch { /* not there yet */ }
+    const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
+    await w.write(JSON.stringify(data, null, 2) + "\n");
+    await w.close();
+  } catch (e) {
+    console.warn("Backup failed", e);
+  }
+}
+
+function setStatus(msg, isError = false) {
+  const s = $("fileStatus");
+  s.textContent = (dir ? dir.name + "/" + FILE + ": " : "") + msg;
+  s.className = isError ? "error" : "";
+}
+
+async function load() {
+  try {
+    data = await readFile();
+    readOnly = false;
+    setStatus("Loaded");
+  } catch (e) {
+    data = emptyData();
+    readOnly = true;
+    gate(`Could not read ${FILE} in "${dir.name}": ${e.message}. The page will not change the file. ` +
+      "Fix it or restore a copy from the backups folder, then try again.", [["Try again", () => { $("gate").hidden = true; load(); }]]);
+    return;
+  }
+  if (!data.lists.some((l) => view.type === "list" && l.id === view.id) && view.type === "list") view = { type: "myday" };
+  if (selectedId && !data.tasks.some((t) => t.id === selectedId)) selectedId = null;
+  render();
+}
+
+// If another device (OneDrive) or an editor changed the file, reload it when the page gets focus.
+async function checkForOutsideChanges() {
+  if (!dir || saving || saveTimer) return;
+  try {
+    const file = await (await dir.getFileHandle(FILE)).getFile();
+    if (file.lastModified !== lastModified) await load();
+  } catch { /* ignore */ }
+}
+window.addEventListener("focus", checkForOutsideChanges);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForOutsideChanges(); });
+window.addEventListener("beforeunload", (e) => { if (saveTimer || saving) { e.preventDefault(); e.returnValue = ""; } });
+
+async function useFolder(handle) {
+  dir = handle;
+  if (!TEST_MODE) await idb("put", handle);
+  $("gate").hidden = true;
+  await load();
+  await dailyBackup();
+}
+
+function gate(msg, buttons) {
+  $("gate").hidden = false;
+  $("gateMsg").textContent = msg;
+  const b = $("gateButtons");
+  b.replaceChildren();
+  for (const [label, fn, secondary] of buttons) {
+    b.append(el("button", { textContent: label, className: secondary ? "secondary" : "", onclick: fn }));
+  }
+}
+
+async function pickFolder() {
+  try {
+    const h = await window.showDirectoryPicker({ id: "todo-lite", mode: "readwrite" });
+    await useFolder(h);
+  } catch (e) {
+    if (e.name !== "AbortError") gate("Could not open that folder: " + e.message, [["Choose folder", pickFolder]]);
+  }
+}
+
+async function start() {
+  if (TEST_MODE) {
+    $("testBanner").hidden = false;
+    await useFolder(await navigator.storage.getDirectory());
+    return;
+  }
+  if (!window.showDirectoryPicker) {
+    gate("This page needs Microsoft Edge or Google Chrome (it saves to a folder on your computer).", []);
+    return;
+  }
+  let saved = null;
+  try { saved = await idb("get"); } catch { /* no saved folder */ }
+  if (saved) {
+    if ((await saved.queryPermission({ mode: "readwrite" })) === "granted") return useFolder(saved);
+    gate(`Open your tasks folder "${saved.name}".`, [
+      ["Open " + saved.name, async () => {
+        if ((await saved.requestPermission({ mode: "readwrite" })) === "granted") useFolder(saved);
+      }],
+      ["Choose a different folder", pickFolder, true],
+    ]);
+    return;
+  }
+  gate("Choose the folder for your tasks. The page saves tasks.json there, plus a daily copy in a backups folder.", [["Choose folder", pickFolder]]);
+}
+
+// ---------- state ----------
+let data = emptyData();
+let view = { type: "myday" };   // myday | planned | list (id)
+let selectedId = null;
+
+const listById = (id) => data.lists.find((l) => l.id === id);
+const taskById = (id) => data.tasks.find((t) => t.id === id);
+const inMyDay = (t) => t.myDay === today();
+
+function tasksInView() {
+  if (view.type === "myday") return data.tasks.filter(inMyDay);
+  if (view.type === "planned") return data.tasks.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due));
+  return data.tasks.filter((t) => t.listId === view.id);
+}
+
+// ---------- actions ----------
+function addTask(title) {
+  const t = {
+    id: newId(), title, listId: view.type === "list" ? view.id : data.lists[0].id,
+    steps: [], notes: "", due: null, myDay: null, done: false,
+    createdAt: new Date().toISOString(), completedAt: null,
+  };
+  if (view.type === "myday") t.myDay = today();
+  if (view.type === "planned") t.due = today();
+  data.tasks.push(t);
+  save(); render();
+}
+
+function toggleDone(t) {
+  t.done = !t.done;
+  t.completedAt = t.done ? new Date().toISOString() : null;
+  save(); render();
+}
+
+function update(t, changes) {
+  Object.assign(t, changes);
+  save(); render();
+}
+
+// ---------- render ----------
+function navItem(label, count, active, onclick) {
+  return el("button", { className: "navItem" + (active ? " active" : ""), onclick },
+    el("span", { textContent: label }), el("span", { className: "count", textContent: count || "" }));
+}
+
+function renderNav() {
+  const open = data.tasks.filter((t) => !t.done);
+  $("smartNav").replaceChildren(
+    navItem("My Day", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
+    navItem("Planned", open.filter((t) => t.due).length, view.type === "planned", () => go({ type: "planned" })),
+  );
+  $("listNav").replaceChildren(...data.lists.map((l) =>
+    navItem(l.name, open.filter((t) => t.listId === l.id).length, view.type === "list" && view.id === l.id, () => go({ type: "list", id: l.id }))));
+}
+
+function taskRow(t) {
+  const check = el("button", { className: "check" + (t.done ? " on" : ""), textContent: t.done ? "✓" : "", title: t.done ? "Mark not done" : "Complete" });
+  check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
+  const meta = el("div", { className: "meta" });
+  if (view.type !== "list") meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
+  if (inMyDay(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
+  if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
+  if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
+  if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
+  const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
+    check, el("div", { className: "body" }, el("div", { className: "title", textContent: t.title }), meta));
+  li.onclick = () => { selectedId = t.id; render(); };
+  return li;
+}
+
+function renderMain() {
+  const isList = view.type === "list";
+  const list = isList ? listById(view.id) : null;
+  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : list.name;
+  $("viewSub").textContent = view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
+  $("renameList").hidden = $("deleteList").hidden = !isList;
+
+  const tasks = tasksInView();
+  const open = tasks.filter((t) => !t.done);
+  const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
+  $("openTasks").replaceChildren(...open.map(taskRow));
+  if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: "No open tasks here." }));
+  $("doneTasks").replaceChildren(...done.map(taskRow));
+  $("doneCount").textContent = done.length;
+  $("completedBox").hidden = !done.length;
+}
+
+function renderDetail() {
+  const t = selectedId && taskById(selectedId);
+  $("detail").hidden = !t;
+  if (!t) return;
+  $("dCheck").className = "check" + (t.done ? " on" : "");
+  $("dCheck").textContent = t.done ? "✓" : "";
+  if (document.activeElement !== $("dTitle")) $("dTitle").value = t.title;
+  $("dSteps").replaceChildren(...t.steps.map((s) => {
+    const c = el("button", { className: "check" + (s.done ? " on" : ""), textContent: s.done ? "✓" : "" });
+    c.onclick = () => { s.done = !s.done; save(); render(); };
+    const del = el("button", { className: "del", textContent: "✕", title: "Delete step" });
+    del.onclick = () => { t.steps = t.steps.filter((x) => x !== s); save(); render(); };
+    return el("li", { className: s.done ? "done" : "" }, c, el("span", { textContent: s.title }), del);
+  }));
+  $("dMyDay").textContent = inMyDay(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
+  $("dDue").value = t.due || "";
+  $("dList").replaceChildren(...data.lists.map((l) => el("option", { value: l.id, textContent: l.name, selected: l.id === t.listId })));
+  if (document.activeElement !== $("dNotes")) $("dNotes").value = t.notes;
+  $("dCreated").textContent = "Created " + new Date(t.createdAt).toLocaleDateString();
+}
+
+function render() {
+  renderNav();
+  renderMain();
+  renderDetail();
+}
+
+function go(v) {
+  view = v;
+  selectedId = null;
+  render();
+}
+
+// ---------- events ----------
+$("addTask").onsubmit = (e) => {
+  e.preventDefault();
+  const input = e.target.elements[0];
+  const title = input.value.trim();
+  if (title) addTask(title);
+  input.value = "";
+};
+
+$("newList").onsubmit = (e) => {
+  e.preventDefault();
+  const input = e.target.elements[0];
+  const name = input.value.trim();
+  if (!name) return;
+  const l = { id: newId(), name };
+  data.lists.push(l);
+  input.value = "";
+  save();
+  go({ type: "list", id: l.id });
+};
+
+$("renameList").onclick = () => {
+  const l = listById(view.id);
+  const name = prompt("Rename list", l.name);
+  if (name && name.trim()) { l.name = name.trim(); save(); render(); }
+};
+
+$("deleteList").onclick = () => {
+  if (data.lists.length === 1) { alert("You need at least one list."); return; }
+  const l = listById(view.id);
+  const n = data.tasks.filter((t) => t.listId === l.id).length;
+  if (!confirm(`Delete "${l.name}"` + (n ? ` and its ${n} task(s)?` : "?") + " This cannot be undone.")) return;
+  data.tasks = data.tasks.filter((t) => t.listId !== l.id);
+  data.lists = data.lists.filter((x) => x !== l);
+  save();
+  go({ type: "myday" });
+};
+
+const sel = () => taskById(selectedId);
+$("dClose").onclick = () => { selectedId = null; render(); };
+$("dCheck").onclick = () => toggleDone(sel());
+$("dTitle").onchange = () => { const v = $("dTitle").value.trim(); if (v) update(sel(), { title: v }); else renderDetail(); };
+$("dTitle").onkeydown = (e) => { if (e.key === "Enter") $("dTitle").blur(); };
+$("addStep").onsubmit = (e) => {
+  e.preventDefault();
+  const input = e.target.elements[0];
+  const title = input.value.trim();
+  if (title) { sel().steps.push({ id: newId(), title, done: false }); save(); render(); }
+  input.value = "";
+};
+$("dMyDay").onclick = () => update(sel(), { myDay: inMyDay(sel()) ? null : today() });
+$("dDue").onchange = () => update(sel(), { due: $("dDue").value || null });
+$("dDueClear").onclick = () => update(sel(), { due: null });
+$("dList").onchange = () => update(sel(), { listId: $("dList").value });
+$("dNotes").oninput = () => { sel().notes = $("dNotes").value; save(); renderMain(); };
+$("dDelete").onclick = () => {
+  const t = sel();
+  if (!confirm(`Delete "${t.title}"? This cannot be undone.`)) return;
+  data.tasks = data.tasks.filter((x) => x !== t);
+  selectedId = null;
+  save(); render();
+};
+
+start();
+</script>
+</body>
+</html>
