@@ -49,7 +49,12 @@
   #completedBox { margin-top: 16px; }
   #completedBox summary { cursor: pointer; padding: 6px 0; font-weight: 600; }
   .empty { color: #605e5c; padding: 24px 0; }
-  .groupHead { margin: 18px 0 4px; font-weight: 600; color: #2564cf; }
+  .groupHead { margin: 18px 0 4px; font-weight: 600; color: #2564cf; list-style: none; }
+  .groupHead:first-child { margin-top: 4px; }
+  a.tag { color: #2564cf; text-decoration: none; }
+  a.tag:hover { text-decoration: underline; }
+  #tagNav .navItem { color: #2564cf; }
+  .navHead { padding: 8px 16px 2px; font-size: 12px; color: #605e5c; }
 
   /* Detail pane */
   #detail { width: 340px; background: #f3f2f1; border-left: 1px solid #edebe9; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
@@ -88,6 +93,8 @@
     <hr>
     <nav id="listNav"></nav>
     <form id="newList"><input placeholder="+ New list" aria-label="New list"></form>
+    <hr>
+    <nav id="tagNav"></nav>
     <div id="fileStatus"></div>
   </aside>
 
@@ -324,16 +331,21 @@ async function start() {
 
 // ---------- state ----------
 let data = emptyData();
-let view = { type: "myday" };   // myday | planned | list (id)
+let view = { type: "myday" };   // myday | planned | list (id) | tag (tag)
 let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
 const taskById = (id) => data.tasks.find((t) => t.id === id);
 const inMyDay = (t) => t.myDay === today();
 
+// A tag is # followed by letters, digits, _ or -, at the start or after a space. Matching ignores case.
+const TAG_RE = /(^|\s)#([\w-]+)/g;
+const tagsOf = (title) => [...title.matchAll(TAG_RE)].map((m) => m[2].toLowerCase());
+
 function tasksInView() {
   if (view.type === "myday") return data.tasks.filter(inMyDay);
   if (view.type === "planned") return data.tasks.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due));
+  if (view.type === "tag") return data.tasks.filter((t) => tagsOf(t.title).includes(view.tag));
   return data.tasks.filter((t) => t.listId === view.id);
 }
 
@@ -346,6 +358,7 @@ function addTask(title) {
   };
   if (view.type === "myday") t.myDay = today();
   if (view.type === "planned") t.due = today();
+  if (view.type === "tag" && !tagsOf(title).includes(view.tag)) t.title += " #" + view.tag;
   data.tasks.push(t);
   save(); render();
 }
@@ -375,19 +388,41 @@ function renderNav() {
   );
   $("listNav").replaceChildren(...data.lists.map((l) =>
     navItem(l.name, open.filter((t) => t.listId === l.id).length, view.type === "list" && view.id === l.id, () => go({ type: "list", id: l.id }))));
+  const counts = new Map();
+  for (const t of open) for (const tag of new Set(tagsOf(t.title))) counts.set(tag, (counts.get(tag) || 0) + 1);
+  const tags = [...counts.keys()].sort();
+  $("tagNav").replaceChildren(...(tags.length ? [el("div", { className: "navHead", textContent: "Tags" })] : []),
+    ...tags.map((tag) => navItem("#" + tag, counts.get(tag), view.type === "tag" && view.tag === tag, () => go({ type: "tag", tag }))));
 }
 
-function taskRow(t) {
+// The title as text, with each #tag as a link to that tag's view.
+function titleNode(title) {
+  const span = el("span");
+  let last = 0;
+  for (const m of title.matchAll(TAG_RE)) {
+    const start = m.index + m[1].length;
+    span.append(title.slice(last, start));
+    const tag = m[2].toLowerCase();
+    const a = el("a", { className: "tag", href: "#", textContent: "#" + m[2] });
+    a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); go({ type: "tag", tag }); };
+    span.append(a);
+    last = start + 1 + m[2].length;
+  }
+  span.append(title.slice(last));
+  return span;
+}
+
+function taskRow(t, showList = view.type !== "list") {
   const check = el("button", { className: "check" + (t.done ? " on" : ""), textContent: t.done ? "✓" : "", title: t.done ? "Mark not done" : "Complete" });
   check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
   const meta = el("div", { className: "meta" });
-  if (view.type !== "list") meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
+  if (showList) meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
   if (inMyDay(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
   const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
-    check, el("div", { className: "body" }, el("div", { className: "title", textContent: t.title }), meta));
+    check, el("div", { className: "body" }, el("div", { className: "title" }, titleNode(t.title)), meta));
   li.onclick = () => { selectedId = t.id; render(); };
   return li;
 }
@@ -395,16 +430,24 @@ function taskRow(t) {
 function renderMain() {
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
-  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : list.name;
+  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : list.name;
   $("viewSub").textContent = view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
   $("renameList").hidden = $("deleteList").hidden = !isList;
 
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
-  $("openTasks").replaceChildren(...open.map(taskRow));
+  if (view.type === "tag") {
+    // Group open tasks under a header for each list, in sidebar order.
+    $("openTasks").replaceChildren(...data.lists.flatMap((l) => {
+      const inList = open.filter((t) => t.listId === l.id);
+      return inList.length ? [el("li", { className: "groupHead", textContent: l.name }), ...inList.map((t) => taskRow(t, false))] : [];
+    }));
+  } else {
+    $("openTasks").replaceChildren(...open.map((t) => taskRow(t)));
+  }
   if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: "No open tasks here." }));
-  $("doneTasks").replaceChildren(...done.map(taskRow));
+  $("doneTasks").replaceChildren(...done.map((t) => taskRow(t)));
   $("doneCount").textContent = done.length;
   $("completedBox").hidden = !done.length;
 }
