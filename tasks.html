@@ -279,8 +279,10 @@ const Recur = (() => {
     return null;
   }
 
-  // First occurrence on or after a date: used when a rule is first set.
-  const firstOnOrAfter = (r, date) => (r.mode === "afterDone" ? date : nextAfter(r, addDays(date, -1)));
+  // First occurrence on or after a date: used when a rule is first set. It is the first day that fits the
+  // pattern; "every N" then counts from that day.
+  const firstOnOrAfter = (r, date) =>
+    (r.mode === "afterDone" ? date : nextAfter({ ...r, interval: 1, start: date }, addDays(date, -1)));
 
   // The due date of the next task once this one is completed, or null when the series has ended.
   function next(r, due, completedOn) {
@@ -350,16 +352,26 @@ function emptyData() {
   return { version: 1, lists: [{ id: newId(), name: "Tasks" }], tasks: [] };
 }
 
+let editSeq = 0;           // goes up on every edit; a reload started before an edit is thrown away
+let writeChain = Promise.resolve(); // writes run one after another, never overlapping
+
+// Reads tasks.json. A missing file starts a new task list. An empty or broken file is an error:
+// the page will not overwrite it.
 async function readFile() {
-  const fh = await dir.getFileHandle(FILE, { create: true });
+  let fh;
+  try {
+    fh = await dir.getFileHandle(FILE);
+  } catch (e) {
+    if (e.name !== "NotFoundError") throw e;
+    return { data: emptyData(), isNew: true };
+  }
   const file = await fh.getFile();
   const text = await file.text();
-  lastModified = file.lastModified;
-  if (!text.trim()) return emptyData();
-  const parsed = JSON.parse(text); // throws on bad JSON; caller handles it
-  if (!Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) throw new Error("tasks.json is missing lists or tasks");
+  if (!text.trim()) throw new Error("the file is empty");
+  const parsed = JSON.parse(text);
+  if (!Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) throw new Error("it is missing lists or tasks");
   if (!parsed.lists.length) parsed.lists.push({ id: newId(), name: "Tasks" });
-  return parsed;
+  return { data: parsed, lastModified: file.lastModified };
 }
 
 async function writeFile() {
@@ -368,11 +380,18 @@ async function writeFile() {
   setStatus("Saving...");
   try {
     const fh = await dir.getFileHandle(FILE, { create: true });
+    // If the file changed since we last read or wrote it (OneDrive, another window), do not overwrite it.
+    const onDisk = (await fh.getFile()).lastModified;
+    if (lastModified && onDisk !== lastModified) {
+      conflict();
+      return;
+    }
     const w = await fh.createWritable();
     await w.write(JSON.stringify(data, null, 2) + "\n");
     await w.close();
     lastModified = (await fh.getFile()).lastModified;
     setStatus("Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+    dailyBackup();
   } catch (e) {
     setStatus("Could not save: " + e.message, true);
   } finally {
@@ -381,8 +400,27 @@ async function writeFile() {
 }
 
 function save() {
+  editSeq++;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { saveTimer = null; writeFile(); }, 300);
+  saveTimer = setTimeout(() => { saveTimer = null; writeChain = writeChain.then(writeFile); }, 300);
+}
+
+// tasks.json changed outside the page while this page had unsaved changes. Stop and let Lauren choose.
+async function conflict() {
+  readOnly = true;
+  let copyName = "";
+  try {
+    copyName = `tasks-conflict-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+    const w = await (await dir.getFileHandle(copyName, { create: true })).createWritable();
+    await w.write(JSON.stringify(data, null, 2) + "\n");
+    await w.close();
+  } catch { copyName = ""; }
+  gate(`${FILE} was changed outside this page (for example by OneDrive) while you were editing here. ` +
+    (copyName ? `This page's version is saved as ${copyName}. ` : "") +
+    "Load the file's version, or keep this page's version and overwrite the file.", [
+    ["Load the file's version", () => { $("gate").hidden = true; load(); }],
+    ["Keep this page's version", () => { $("gate").hidden = true; readOnly = false; lastModified = 0; save(); }, true],
+  ]);
 }
 
 // Once a day, copy tasks.json to backups/tasks-YYYY-MM-DD.json (only if that day's copy does not exist).
@@ -406,11 +444,12 @@ function setStatus(msg, isError = false) {
   s.className = isError ? "error" : "";
 }
 
+// Loads tasks.json. If an edit happens while the file is being read, the read is thrown away so the edit is kept.
 async function load() {
+  const seq = editSeq;
+  let result;
   try {
-    data = await readFile();
-    readOnly = false;
-    setStatus("Loaded");
+    result = await readFile();
   } catch (e) {
     data = emptyData();
     readOnly = true;
@@ -418,21 +457,31 @@ async function load() {
       "Fix it or restore a copy from the backups folder, then try again.", [["Try again", () => { $("gate").hidden = true; load(); }]]);
     return;
   }
+  if (seq !== editSeq) return;
+  data = result.data;
+  readOnly = false;
+  lastModified = result.lastModified || 0;
+  if (result.isNew) save();
+  setStatus(result.isNew ? "Started a new task list" : "Loaded");
   if (!data.lists.some((l) => view.type === "list" && l.id === view.id) && view.type === "list") view = { type: "myday" };
+  if (view.type === "tag" && !data.tasks.some((t) => tagsOf(t.title).includes(view.tag))) view = { type: "myday" };
   if (selectedId && !data.tasks.some((t) => t.id === selectedId)) selectedId = null;
   render();
+  dailyBackup();
 }
 
-// If another device (OneDrive) or an editor changed the file, reload it when the page gets focus.
+// If another device (OneDrive) or an editor changed the file, reload it. Checked on focus and every 30 seconds.
 async function checkForOutsideChanges() {
-  if (!dir || saving || saveTimer) return;
+  if (!dir || readOnly || saving || saveTimer) return;
+  const seq = editSeq;
   try {
     const file = await (await dir.getFileHandle(FILE)).getFile();
-    if (file.lastModified !== lastModified) await load();
+    if (file.lastModified !== lastModified && seq === editSeq && !saving && !saveTimer) await load();
   } catch { /* ignore */ }
 }
 window.addEventListener("focus", checkForOutsideChanges);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForOutsideChanges(); });
+setInterval(() => { if (!document.hidden) checkForOutsideChanges(); }, 30000);
 window.addEventListener("beforeunload", (e) => { if (saveTimer || saving) { e.preventDefault(); e.returnValue = ""; } });
 
 async function useFolder(handle) {
@@ -440,7 +489,6 @@ async function useFolder(handle) {
   if (!TEST_MODE) await idb("put", handle);
   $("gate").hidden = true;
   await load();
-  await dailyBackup();
 }
 
 function gate(msg, buttons) {
@@ -496,8 +544,8 @@ const listById = (id) => data.lists.find((l) => l.id === id);
 const taskById = (id) => data.tasks.find((t) => t.id === id);
 const inMyDay = (t) => t.myDay === today();
 
-// A tag is # followed by letters, digits, _ or -, at the start or after a space. Matching ignores case.
-const TAG_RE = /(^|\s)#([\w-]+)/g;
+// A tag is # followed by letters (any language), digits, _ or -, at the start or after a space. Matching ignores case.
+const TAG_RE = /(^|\s)#([\p{L}\p{N}_-]+)/gu;
 const tagsOf = (title) => [...title.matchAll(TAG_RE)].map((m) => m[2].toLowerCase());
 
 function tasksInView() {
@@ -704,7 +752,9 @@ $("deleteList").onclick = () => {
 const sel = () => taskById(selectedId);
 $("dClose").onclick = () => { selectedId = null; render(); };
 $("dCheck").onclick = () => toggleDone(sel());
-$("dTitle").onchange = () => { const v = $("dTitle").value.trim(); if (v) update(sel(), { title: v }); else renderDetail(); };
+// Save the title as you type, so closing the tab mid-edit keeps it. An empty title is not saved.
+$("dTitle").oninput = () => { const v = $("dTitle").value.trim(); if (v) { sel().title = v; save(); renderNav(); renderMain(); } };
+$("dTitle").onchange = () => { if (!$("dTitle").value.trim()) renderDetail(); };
 $("dTitle").onkeydown = (e) => { if (e.key === "Enter") $("dTitle").blur(); };
 $("addStep").onsubmit = (e) => {
   e.preventDefault();
@@ -803,14 +853,11 @@ function refreshRepeatForm() {
   $("rInterval").disabled = !after && freq === "daily" && $("rWeekdays").checked;
 
   const r = readRepeatForm();
-  let msg = Recur.describe(r) + ".";
-  if (r.freq === "weekly" && r.mode === "fixed" && !r.days.length) msg = "Pick at least one day.";
-  else if (r.end.type === "date" && !r.end.date) msg = "Pick an end date.";
-  else if (r.mode === "fixed") {
-    const base = sel().due || today();
-    r.start = base;
-    const dates = [Recur.firstOnOrAfter(r, base)];
-    r.start = dates[0];
+  const problem = repeatProblem(r);
+  let msg = problem || Recur.describe(r) + ".";
+  if (!problem && r.mode === "fixed") {
+    r.start = firstDate(r);
+    const dates = [r.start];
     while (dates.length < 4 && dates[dates.length - 1]) {
       r.occurrence = dates.length;
       dates.push(Recur.next(r, dates[dates.length - 1], dates[dates.length - 1]));
@@ -820,21 +867,32 @@ function refreshRepeatForm() {
   $("rPreview").textContent = msg;
 }
 
+// The first due date for a rule on the selected task.
+function firstDate(r) {
+  const base = sel().due || today();
+  return r.mode === "fixed" ? Recur.firstOnOrAfter(r, base) : base;
+}
+
+// Why a rule cannot be saved, or "" if it can.
+function repeatProblem(r) {
+  if (r.freq === "weekly" && r.mode === "fixed" && !r.days.length) return "Pick at least one day.";
+  if (r.end.type === "date" && !r.end.date) return "Pick an end date.";
+  if (r.end.type === "date" && firstDate(r) > r.end.date) return `The end date is before the first date (${fmtDate(firstDate(r))}).`;
+  return "";
+}
+
 $("rEdit").onclick = openRepeatForm;
 $("rCancel").onclick = () => { $("rForm").hidden = true; };
 $("rForm").oninput = refreshRepeatForm;
 $("rForm").onchange = refreshRepeatForm;
-$("rRemove").onclick = () => update(sel(), { recurrence: null });
+$("rRemove").onclick = () => { if (confirm("Stop repeating this task?")) update(sel(), { recurrence: null }); };
 $("rForm").onsubmit = (e) => {
   e.preventDefault();
   const t = sel();
   const r = readRepeatForm();
-  if (r.freq === "weekly" && r.mode === "fixed" && !r.days.length) return;
-  if (r.end.type === "date" && !r.end.date) return;
-  const base = t.due || today();
+  if (repeatProblem(r)) return;
   r.occurrence = t.recurrence?.occurrence || 1;
-  r.start = base;
-  if (r.mode === "fixed") r.start = Recur.firstOnOrAfter(r, base);
+  r.start = firstDate(r);
   $("rForm").hidden = true;
   update(t, { recurrence: r, due: r.start });
 };

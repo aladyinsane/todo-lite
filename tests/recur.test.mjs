@@ -40,6 +40,10 @@ const cases = [
   ["monthly, last day", { freq: "monthly", interval: 1, by: "nth", nth: -1, kind: "day" }, "2026-12-10", ["2026-12-31", "2027-01-31", "2027-02-28", "2027-03-31"]],
   ["yearly on March 15", { freq: "yearly", interval: 1, by: "day", day: 15, month: 2 }, "2026-12-10", ["2027-03-15", "2028-03-15", "2029-03-15"]],
   ["yearly, fourth Thursday of November", { freq: "yearly", interval: 1, by: "nth", nth: 4, kind: "4", month: 10 }, "2026-12-10", ["2027-11-25", "2028-11-23", "2029-11-22"]],
+  // The first date is the first day that fits; "every N" counts from there (found by qa-peer).
+  ["every 2 years, first Monday of September, set in December", { freq: "yearly", interval: 2, by: "nth", nth: 1, kind: "1", month: 8 }, "2026-12-10", ["2027-09-06", "2029-09-03"]],
+  ["every 2 weeks on Tue, set on a Saturday", { freq: "weekly", interval: 2, days: [2] }, "2026-12-12", ["2026-12-15", "2026-12-29", "2027-01-12"]],
+  ["every 3 months on day 15, set on the 20th", { freq: "monthly", interval: 3, by: "day", day: 15 }, "2026-12-20", ["2027-01-15", "2027-04-15", "2027-07-15"]],
   ["yearly on Feb 29 (leap day)", { freq: "yearly", interval: 1, by: "day", day: 29, month: 1 }, "2026-12-10", ["2027-02-28", "2028-02-29", "2029-02-28"]],
 ];
 

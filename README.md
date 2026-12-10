@@ -8,7 +8,7 @@ A simple Microsoft To Do lookalike: one HTML file, no install, tasks saved to a 
 2. Open it in Microsoft Edge (or Chrome). Bookmark it.
 3. Click **Choose folder** and pick the folder where your tasks should live. Allow Edge to view and edit files there.
 
-The page saves `tasks.json` in that folder, and once a day copies it to `backups\tasks-YYYY-MM-DD.json`. Next time you open the page, it asks to reopen the same folder (one click).
+The page saves `tasks.json` in that folder, and once a day copies it to `backups\tasks-YYYY-MM-DD.json`. Next time you open the page, click **Open** and then allow access in Edge's prompt.
 
 ## Use
 
@@ -21,8 +21,9 @@ The page saves `tasks.json` in that folder, and once a day copies it to `backups
 
 ## If something goes wrong
 
-- If `tasks.json` cannot be read, the page stops and does not change it. Restore the latest copy from `backups` (rename it to `tasks.json`), then click **Try again**.
-- If OneDrive or another window changes `tasks.json`, the page reloads it when you click back into the page.
+- If `tasks.json` is empty or cannot be read, the page stops and does not change it. Restore the latest copy from `backups` (rename it to `tasks.json`), then click **Try again**.
+- If OneDrive or another window changes `tasks.json`, the page reloads it (on focus, and every 30 seconds).
+- If the file changed while you had unsaved edits, the page stops and asks which version to keep. Your version is also saved as `tasks-conflict-<time>.json`.
 
 ## For changes
 
