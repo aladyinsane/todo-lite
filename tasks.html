@@ -92,7 +92,7 @@
 </head>
 <body>
 <div id="testBanner" hidden>Test mode: tasks are kept in this browser's private storage, not in a file.</div>
-<div id="app">
+<div id="app" inert>
   <aside id="sidebar">
     <nav id="smartNav"></nav>
     <hr>
@@ -194,7 +194,8 @@ const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toStri
 const pad = (n) => String(n).padStart(2, "0");
 const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const today = () => dateStr(new Date());
-const fmtDate = (s) => new Date(s + "T00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+const fmtDate = (s) => new Date(s + "T00:00").toLocaleDateString(undefined,
+  { weekday: "short", month: "short", day: "numeric", ...(s.slice(0, 4) !== String(new Date().getFullYear()) && { year: "numeric" }) });
 
 // ==RECUR START== (tests/recur.test.mjs loads this block on its own)
 // Recurrence rules, modeled on Outlook Tasks. Dates are "YYYY-MM-DD" strings; math is done in UTC to avoid
@@ -328,10 +329,16 @@ const Recur = (() => {
 const TEST_MODE = new URLSearchParams(location.search).has("test");
 const FILE = "tasks.json";
 let dir = null;            // folder handle
-let lastModified = 0;      // tasks.json lastModified after our last read or write
-let saveTimer = null;
+let fileExists = false;    // tasks.json existed when we last read or wrote it
+let lastModified = null;   // its lastModified then
+let dirty = false;         // there are edits not yet written to tasks.json
+let readOnly = false;      // true while a message screen is up: nothing is written
+let force = false;         // the next write overwrites the file even if it changed (Lauren chose "keep this page's version")
 let saving = false;
-let readOnly = false;      // set if tasks.json could not be parsed: never overwrite it
+let saveTimer = null;
+let retryTimer = null;
+let editSeq = 0;           // goes up on every edit; a reload that started before an edit is thrown away
+let writeChain = Promise.resolve(); // writes run one after another, never overlapping
 
 function idb(op, value) {
   return new Promise((resolve, reject) => {
@@ -352,8 +359,15 @@ function emptyData() {
   return { version: 1, lists: [{ id: newId(), name: "Tasks" }], tasks: [] };
 }
 
-let editSeq = 0;           // goes up on every edit; a reload started before an edit is thrown away
-let writeChain = Promise.resolve(); // writes run one after another, never overlapping
+// The file's state on disk: null if it does not exist, else its lastModified.
+async function diskState() {
+  try {
+    return (await (await dir.getFileHandle(FILE)).getFile()).lastModified;
+  } catch (e) {
+    if (e.name === "NotFoundError") return null;
+    throw e;
+  }
+}
 
 // Reads tasks.json. A missing file starts a new task list. An empty or broken file is an error:
 // the page will not overwrite it.
@@ -374,53 +388,73 @@ async function readFile() {
   return { data: parsed, lastModified: file.lastModified };
 }
 
+// Writes the page's tasks to tasks.json, unless the file changed (or vanished) since we last read or wrote it.
 async function writeFile() {
-  if (readOnly) return;
+  if (readOnly || !dirty) return;
+  const seq = editSeq;
   saving = true;
   setStatus("Saving...");
   try {
-    const fh = await dir.getFileHandle(FILE, { create: true });
-    // If the file changed since we last read or wrote it (OneDrive, another window), do not overwrite it.
-    const onDisk = (await fh.getFile()).lastModified;
-    if (lastModified && onDisk !== lastModified) {
-      conflict();
+    const onDisk = await diskState();
+    const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
+    if (changed && !force) {
+      saving = false;
+      await conflict(onDisk === null);
       return;
     }
+    force = false;
+    const fh = await dir.getFileHandle(FILE, { create: true });
     const w = await fh.createWritable();
     await w.write(JSON.stringify(data, null, 2) + "\n");
     await w.close();
     lastModified = (await fh.getFile()).lastModified;
+    fileExists = true;
+    if (seq === editSeq) dirty = false;
     setStatus("Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
-    dailyBackup();
+    await dailyBackup();
   } catch (e) {
-    setStatus("Could not save: " + e.message, true);
+    // Edits stay in memory and marked unsaved; try again shortly.
+    setStatus("Could not save (" + e.message + "). Trying again in 10 seconds. Do not close this tab.", true);
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(queueWrite, 10000);
   } finally {
     saving = false;
   }
 }
 
-function save() {
-  editSeq++;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { saveTimer = null; writeChain = writeChain.then(writeFile); }, 300);
+function queueWrite() {
+  writeChain = writeChain.then(writeFile);
 }
 
-// tasks.json changed outside the page while this page had unsaved changes. Stop and let Lauren choose.
-async function conflict() {
+function save() {
+  editSeq++;
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; queueWrite(); }, 300);
+}
+
+// tasks.json changed or vanished outside the page while this page had unsaved edits. Stop and let Lauren choose.
+async function conflict(missing) {
   readOnly = true;
-  let copyName = "";
+  setStatus("Not saved: waiting for your choice", true);
+  let copyName = `tasks-conflict-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   try {
-    copyName = `tasks-conflict-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
     const w = await (await dir.getFileHandle(copyName, { create: true })).createWritable();
     await w.write(JSON.stringify(data, null, 2) + "\n");
     await w.close();
   } catch { copyName = ""; }
-  gate(`${FILE} was changed outside this page (for example by OneDrive) while you were editing here. ` +
-    (copyName ? `This page's version is saved as ${copyName}. ` : "") +
-    "Load the file's version, or keep this page's version and overwrite the file.", [
-    ["Load the file's version", () => { $("gate").hidden = true; load(); }],
-    ["Keep this page's version", () => { $("gate").hidden = true; readOnly = false; lastModified = 0; save(); }, true],
-  ]);
+  const keep = ["Keep this page's version", () => { hideGate(); readOnly = false; force = true; dirty = true; queueWrite(); }, !missing];
+  const saved = copyName ? `This page's version is also saved as ${copyName}. ` : "";
+  if (missing) {
+    gate(`${FILE} is no longer in "${dir.name}" (it was moved, renamed or deleted outside this page). ` + saved +
+      "Keep this page's version to save it as a new tasks.json.", [keep]);
+  } else {
+    gate(`${FILE} was changed outside this page (for example by OneDrive) while you had unsaved edits here. ` + saved +
+      "Load the file's version, or keep this page's version and overwrite the file.", [
+      ["Load the file's version", openFile],
+      keep,
+    ]);
+  }
 }
 
 // Once a day, copy tasks.json to backups/tasks-YYYY-MM-DD.json (only if that day's copy does not exist).
@@ -444,55 +478,76 @@ function setStatus(msg, isError = false) {
   s.className = isError ? "error" : "";
 }
 
-// Loads tasks.json. If an edit happens while the file is being read, the read is thrown away so the edit is kept.
+// Loads tasks.json and replaces what the page shows. Only called when there are no unsaved edits.
+// If an edit happens while the file is being read, the read is thrown away so the edit is kept
+// (its save then finds the file changed and asks).
 async function load() {
   const seq = editSeq;
   let result;
   try {
     result = await readFile();
   } catch (e) {
-    data = emptyData();
     readOnly = true;
     gate(`Could not read ${FILE} in "${dir.name}": ${e.message}. The page will not change the file. ` +
-      "Fix it or restore a copy from the backups folder, then try again.", [["Try again", () => { $("gate").hidden = true; load(); }]]);
+      "Fix it or restore a copy from the backups folder, then try again.", [["Try again", openFile]]);
     return;
   }
   if (seq !== editSeq) return;
   data = result.data;
+  fileExists = !result.isNew;
+  lastModified = result.isNew ? null : result.lastModified;
+  dirty = false;
   readOnly = false;
-  lastModified = result.lastModified || 0;
+  hideGate();
   if (result.isNew) save();
   setStatus(result.isNew ? "Started a new task list" : "Loaded");
   if (!data.lists.some((l) => view.type === "list" && l.id === view.id) && view.type === "list") view = { type: "myday" };
   if (view.type === "tag" && !data.tasks.some((t) => tagsOf(t.title).includes(view.tag))) view = { type: "myday" };
   if (selectedId && !data.tasks.some((t) => t.id === selectedId)) selectedId = null;
   render();
-  dailyBackup();
+  writeChain = writeChain.then(dailyBackup);
+}
+
+// Load behind a "Loading" screen, so nothing can be edited until the file is in.
+async function openFile() {
+  gate("Loading your tasks...", []);
+  await load();
 }
 
 // If another device (OneDrive) or an editor changed the file, reload it. Checked on focus and every 30 seconds.
+// With unsaved edits, a save is queued instead; it finds the change and asks.
 async function checkForOutsideChanges() {
-  if (!dir || readOnly || saving || saveTimer) return;
+  if (!dir || readOnly || saving || saveTimer || !$("gate").hidden) return;
   const seq = editSeq;
   try {
-    const file = await (await dir.getFileHandle(FILE)).getFile();
-    if (file.lastModified !== lastModified && seq === editSeq && !saving && !saveTimer) await load();
+    const onDisk = await diskState();
+    const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
+    if (!changed || readOnly || saving || saveTimer) return;
+    if (dirty || seq !== editSeq) queueWrite();
+    else if (onDisk === null) { dirty = true; queueWrite(); } // file vanished: ask before making a new one
+    else await load();
   } catch { /* ignore */ }
 }
 window.addEventListener("focus", checkForOutsideChanges);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForOutsideChanges(); });
 setInterval(() => { if (!document.hidden) checkForOutsideChanges(); }, 30000);
-window.addEventListener("beforeunload", (e) => { if (saveTimer || saving) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", (e) => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
 
 async function useFolder(handle) {
   dir = handle;
   if (!TEST_MODE) await idb("put", handle);
-  $("gate").hidden = true;
-  await load();
+  await openFile();
 }
 
+function hideGate() {
+  $("gate").hidden = true;
+  $("app").inert = false;
+}
+
+// A message screen over the page. The page underneath cannot be clicked or typed into while it is up.
 function gate(msg, buttons) {
   $("gate").hidden = false;
+  $("app").inert = true;
   $("gateMsg").textContent = msg;
   const b = $("gateButtons");
   b.replaceChildren();
@@ -545,7 +600,7 @@ const taskById = (id) => data.tasks.find((t) => t.id === id);
 const inMyDay = (t) => t.myDay === today();
 
 // A tag is # followed by letters (any language), digits, _ or -, at the start or after a space. Matching ignores case.
-const TAG_RE = /(^|\s)#([\p{L}\p{N}_-]+)/gu;
+const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
 const tagsOf = (title) => [...title.matchAll(TAG_RE)].map((m) => m[2].toLowerCase());
 
 function tasksInView() {
