@@ -14,7 +14,7 @@ What the fields mean, for reference: `done` is true or false; `due`, `myDay` (th
 
 ## Weekly review and cleanup
 
-> This is my task list (JSON). Only look at tasks where done is false. Today is [date]. Review it and list: tasks in "Waiting On" created over 7 days ago (createdAt; who to chase), tasks with no due date sitting in Later or Inbox for 30+ days (createdAt) (keep, schedule or drop?), tasks too vague to act on (suggest a clearer title), and big tasks with no steps. Don't rewrite the file. Give me a short checklist I can work through in the app.
+> This is my task list (JSON). Only look at tasks where done is false. Today is [date]. Review it and list: tasks in "Waiting On" created over 7 days ago (by createdAt; who to chase), tasks with no due date sitting in Later or Inbox for 30+ days (by createdAt; keep, schedule or drop?), tasks too vague to act on (suggest a clearer title), and big tasks with no steps. Don't rewrite the file. Give me a short checklist I can work through in the app.
 
 ## Right-sized tasks from notes or files
 
