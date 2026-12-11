@@ -31,6 +31,9 @@
   /* Sidebar */
   #sidebar { width: 240px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
   #sidebar nav { padding: 10px 8px; }
+  #searchBox { padding: 12px 12px 0; }
+  #search { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  #search:focus { border-color: var(--accent); }
   .navItem { display: flex; justify-content: space-between; width: 100%; padding: 7px 12px; border: 0; border-radius: 6px; background: none; text-align: left; color: var(--text); }
   .navItem:hover { background: var(--hover); }
   .navItem.active { background: var(--hover); font-weight: 600; }
@@ -65,6 +68,7 @@
   .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
   .meta .overdue { color: var(--danger); }
   #completedBox { margin-top: 18px; }
+  #archiveBtn { margin: 0 0 6px -8px; font-size: 12px; }
   #completedBox summary { cursor: pointer; padding: 6px 0; font-weight: 600; color: var(--muted); }
   .empty { color: var(--muted); padding: 24px 0; }
   .groupHead { margin: 20px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); list-style: none; }
@@ -118,6 +122,7 @@
 <div id="testBanner" hidden>Test mode: tasks are kept in this browser's private storage, not in a file.</div>
 <div id="app" inert>
   <aside id="sidebar">
+    <div id="searchBox"><input id="search" type="search" placeholder="Search" aria-label="Search tasks" autocomplete="off"></div>
     <nav id="smartNav"></nav>
     <hr>
     <nav id="listNav"></nav>
@@ -137,7 +142,7 @@
     </div>
     <form id="addTask"><input placeholder="+ Add a task" aria-label="Add a task"></form>
     <ul class="tasks" id="openTasks"></ul>
-    <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><ul class="tasks" id="doneTasks"></ul></details>
+    <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><button class="linkBtn" id="archiveBtn" hidden></button><ul class="tasks" id="doneTasks"></ul></details>
   </main>
 
   <section id="detail" hidden>
@@ -500,6 +505,76 @@ async function conflict(onDisk) {
   }
 }
 
+// ---------- archive ----------
+// Completed tasks older than ARCHIVE_DAYS move to archive-<year completed>.json in the same folder.
+// Each archive file is added to, never replaced. The archive is written first, so if that fails
+// the tasks stay in tasks.json and nothing is lost.
+const ARCHIVE_DAYS = 30;
+let archiving = false;     // background reloads wait until an archive is done
+function archivable() {
+  const cutoff = new Date(Date.now() - ARCHIVE_DAYS * 864e5).toISOString();
+  return data.tasks.filter((t) => t.done && t.completedAt && t.completedAt < cutoff);
+}
+
+async function archiveOld() {
+  const tasks = archivable();
+  if (!tasks.length || readOnly) return;
+  if (!confirm(`Move ${tasks.length} completed task(s) to the archive file(s) in "${dir.name}"? They will no longer show here.`)) return;
+  $("app").inert = true;
+  archiving = true;
+  setStatus("Archiving...");
+  try {
+    // Runs in the write queue, so it never overlaps a save. A failure must not break the queue.
+    const job = writeChain.then(async () => {
+      const byYear = new Map();
+      for (const t of tasks) {
+        const y = t.completedAt.slice(0, 4);
+        if (!byYear.has(y)) byYear.set(y, []);
+        byYear.get(y).push(t);
+      }
+      for (const [year, list] of byYear) {
+        const name = `archive-${year}.json`;
+        let arch = { version: 1, tasks: [] };
+        let fh;
+        try {
+          fh = await dir.getFileHandle(name);
+          const text = await (await fh.getFile()).text();
+          arch = JSON.parse(text);
+          if (!Array.isArray(arch.tasks)) throw new Error(`${name} has no tasks list`);
+        } catch (e) {
+          if (e.name !== "NotFoundError") throw new Error(`could not read ${name} (${e.message}); it was not changed`);
+          fh = await dir.getFileHandle(name, { create: true });
+        }
+        const have = new Set(arch.tasks.map((t) => t.id));
+        for (const t of list) if (!have.has(t.id)) arch.tasks.push({ ...t, list: listById(t.listId)?.name || "" });
+        const w = await fh.createWritable();
+        await w.write(JSON.stringify(arch, null, 2) + "\n");
+        await w.close();
+      }
+    });
+    writeChain = job.catch(() => {});
+    await job;
+  } catch (e) {
+    archiving = false;
+    if ($("gate").hidden) $("app").inert = false;
+    setStatus("Archive failed: " + e.message + ". Nothing was removed.", true);
+    return;
+  }
+  // Remove only tasks still exactly as they were archived (safety net if anything changed meanwhile).
+  const was = new Map(tasks.map((t) => [t.id, t]));
+  const ids = new Set();
+  data.tasks = data.tasks.filter((t) => {
+    const a = was.get(t.id);
+    if (a && t.done && t.completedAt === a.completedAt && t.title === a.title) { ids.add(t.id); return false; }
+    return true;
+  });
+  if (selectedId && ids.has(selectedId)) selectedId = null;
+  if ($("gate").hidden) $("app").inert = false;
+  save(); render();
+  archiving = false;
+  setStatus(`Archived ${ids.size} task(s)`);
+}
+
 // Once a day, copy tasks.json as it is on disk to backups/tasks-YYYY-MM-DD.json
 // (only if that day's copy does not exist, and only a non-empty file).
 async function dailyBackup() {
@@ -519,9 +594,22 @@ async function dailyBackup() {
     const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
     await w.write(text);
     await w.close();
+    await pruneBackups(bdir);
   } catch (e) {
     console.warn("Backup failed", e);
   }
+}
+
+// Keep the last BACKUP_DAYS days of daily backups. Only files named tasks-YYYY-MM-DD.json are touched.
+const BACKUP_DAYS = 14;
+async function pruneBackups(bdir) {
+  const keepFrom = Recur.addDays(today(), -(BACKUP_DAYS - 1));
+  const old = [];
+  for await (const [name, h] of bdir.entries()) {
+    const m = /^tasks-(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
+    if (h.kind === "file" && m && m[1] < keepFrom) old.push(name);
+  }
+  for (const name of old) await bdir.removeEntry(name);
 }
 
 function setStatus(msg, isError = false) {
@@ -592,7 +680,7 @@ async function openFile() {
 // If another device (OneDrive) or an editor changed the file, reload it. Checked on focus and every 30 seconds.
 // With unsaved edits, a save is queued instead; it finds the change and asks.
 async function checkForOutsideChanges() {
-  if (!dir || readOnly || saving || saveTimer || !$("gate").hidden) return;
+  if (!dir || readOnly || saving || saveTimer || archiving || !$("gate").hidden) return;
   const seq = editSeq;
   try {
     const onDisk = await diskState();
@@ -667,7 +755,7 @@ async function start() {
 
 // ---------- state ----------
 let data = emptyData();
-let view = { type: "myday" };   // myday | planned | list (id) | tag (tag) | untagged
+let view = { type: "myday" };   // myday | planned | list (id) | tag (tag) | untagged | search (q)
 let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
@@ -678,11 +766,18 @@ const inMyDay = (t) => t.myDay === today();
 const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
 const tagsOf = (title) => [...title.matchAll(TAG_RE)].map((m) => m[2].toLowerCase());
 
+// Search: every word must appear in the title, a step or the notes (case ignored).
+function matches(t, q) {
+  const text = [t.title, t.notes, ...t.steps.map((s) => s.title)].join("\n").toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+}
+
 function tasksInView() {
   if (view.type === "myday") return data.tasks.filter(inMyDay);
   if (view.type === "planned") return data.tasks.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due));
   if (view.type === "tag") return data.tasks.filter((t) => tagsOf(t.title).includes(view.tag));
   if (view.type === "untagged") return data.tasks.filter((t) => !tagsOf(t.title).length);
+  if (view.type === "search") return data.tasks.filter((t) => matches(t, view.q));
   return data.tasks.filter((t) => t.listId === view.id);
 }
 
@@ -785,14 +880,15 @@ function taskRow(t, showList = view.type !== "list") {
 function renderMain() {
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
-  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : list.name;
+  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
   $("viewSub").textContent = view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
   $("renameList").hidden = $("deleteList").hidden = !isList;
+  $("addTask").hidden = view.type === "search";
 
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
-  if (view.type === "tag" || view.type === "untagged") {
+  if (view.type === "tag" || view.type === "untagged" || view.type === "search") {
     // Group open tasks under a header for each list, in sidebar order.
     $("openTasks").replaceChildren(...data.lists.flatMap((l) => {
       const inList = open.filter((t) => t.listId === l.id);
@@ -801,10 +897,13 @@ function renderMain() {
   } else {
     $("openTasks").replaceChildren(...open.map((t) => taskRow(t)));
   }
-  if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: "No open tasks here." }));
+  if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: view.type === "search" ? (done.length ? "No open tasks match." : "No tasks match.") : "No open tasks here." }));
   $("doneTasks").replaceChildren(...done.map((t) => taskRow(t)));
   $("doneCount").textContent = done.length;
   $("completedBox").hidden = !done.length;
+  const old = archivable();
+  $("archiveBtn").hidden = !old.length;
+  $("archiveBtn").textContent = `Archive tasks completed over ${ARCHIVE_DAYS} days ago, in all lists (${old.length})`;
 }
 
 function renderDetail() {
@@ -841,8 +940,27 @@ function render() {
 function go(v) {
   view = v;
   selectedId = null;
+  $("search").value = "";
   render();
 }
+
+// Typing in the search box shows matches as you type; clearing it or Esc goes back to where you were.
+let beforeSearch = null;
+$("search").oninput = () => {
+  const q = $("search").value.trim();
+  if (q) {
+    if (view.type !== "search") beforeSearch = view;
+    view = { type: "search", q };
+  } else if (view.type === "search") {
+    const b = beforeSearch;
+    const ok = b && (b.type !== "list" || data.lists.some((l) => l.id === b.id)) && (b.type !== "tag" || data.tasks.some((t) => tagsOf(t.title).includes(b.tag)));
+    view = ok ? b : { type: "myday" };
+  }
+  render();
+};
+$("search").onkeydown = (e) => {
+  if (e.key === "Escape") { $("search").value = ""; $("search").oninput(); $("search").blur(); }
+};
 
 // ---------- events ----------
 $("addTask").onsubmit = (e) => {
@@ -883,6 +1001,7 @@ $("deleteList").onclick = () => {
 };
 
 const sel = () => taskById(selectedId);
+$("archiveBtn").onclick = archiveOld;
 $("dClose").onclick = () => { selectedId = null; render(); };
 $("dCheck").onclick = () => toggleDone(sel());
 // Save the title as you type, so closing the tab mid-edit keeps it. An empty title is not saved.

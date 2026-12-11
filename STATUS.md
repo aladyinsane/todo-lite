@@ -7,9 +7,15 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 ## Waiting on Lauren
 
 - Copy `tasks.html` to a OneDrive folder at work, open it in Edge, Choose folder, Start a new task list.
-- Ideas raised 2026-12-11, not decided: tidying old completed tasks, a flagged-email habit, export/backup. Pick what to build next.
+- OK the 4 steps under In progress (2026-12-11).
 
 ## In progress
+
+Round 2 (2026-12-11), branch `round2` in `C:\dev\todo-lite-wt\round2`:
+1. Archive button: shows only when Completed is open. "Archive tasks completed over 30 days ago" moves them to `archive-<year>.json` in the same folder (added to, never overwritten), after a confirm with the count. The archive is written before `tasks.json`, so a failed write loses nothing. Check: screenshot, then you click it in the pane.
+2. Backups: keep the last 14 days of `backups\tasks-*.json`, delete older ones (only files matching that name). Check: a test folder with 20 old backups ends with 14.
+3. Search: a box at the top of the sidebar. Matches title, steps and notes, ignoring case. Results grouped by list like a tag view, completed matches in Completed. Esc clears it. Check: screenshot of a search.
+4. Check and merge: README updated, a fresh qa-peer, then a PR to `main`. Check: the qa-peer result and the PR link; you say merge.
 
 ## Ready
 
