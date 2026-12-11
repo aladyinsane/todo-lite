@@ -360,9 +360,11 @@ const FILE = "tasks.json";
 let dir = null;            // folder handle
 let fileExists = false;    // tasks.json existed when we last read or wrote it
 let lastModified = null;   // its lastModified then
+let lastText = null;       // its exact text then (OneDrive can touch the timestamp without changing the text)
 let dirty = false;         // there are edits not yet written to tasks.json
 let readOnly = false;      // true while a message screen is up: nothing is written
 let expectDisk;           // set when Lauren chose "keep this page's version": the file state she was shown.
+let expectText;            // and that file's text, so a later timestamp-only touch does not ask again
                            // The next write overwrites only if the file is still in that state.
 let saving = false;
 let saveTimer = null;
@@ -399,6 +401,23 @@ async function diskState() {
   }
 }
 
+// The text of tasks.json now, or null if it cannot be read.
+async function diskText() {
+  try { return await (await (await dir.getFileHandle(FILE)).getFile()).text(); } catch { return null; }
+}
+
+// True if tasks.json still holds exactly the text we last read or wrote, even though its timestamp changed
+// (OneDrive does this after uploading). Then the new timestamp is remembered and nothing else happens.
+async function sameTextAsLast() {
+  if (!fileExists || lastText === null) return false;
+  try {
+    const file = await (await dir.getFileHandle(FILE)).getFile();
+    if (await file.text() !== lastText) return false;
+    lastModified = file.lastModified;
+    return true;
+  } catch { return false; }
+}
+
 // Reads tasks.json. A missing file starts a new task list. An empty or broken file is an error:
 // the page will not overwrite it.
 async function readFile() {
@@ -428,7 +447,7 @@ async function readFile() {
     ...t, id: t.id || newId(), title: String(t.title ?? "(no title)"), listId: t.listId ?? parsed.lists[0].id,
     steps: Array.isArray(t.steps) ? t.steps : [], notes: String(t.notes ?? ""),
   }));
-  return { data: parsed, lastModified: file.lastModified };
+  return { data: parsed, lastModified: file.lastModified, text };
 }
 
 // Writes the page's tasks to tasks.json, unless the file changed (or vanished) since we last read or wrote it.
@@ -439,20 +458,24 @@ async function writeFile() {
   setStatus("Saving...");
   try {
     await dailyBackup(); // the first write of a day keeps the file as it was before it
-    const expect = expectDisk;
-    expectDisk = undefined;
+    const expect = expectDisk, expectT = expectText;
+    expectDisk = expectText = undefined;
     const onDisk = await diskState();
-    const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
-    if (changed && !(expect !== undefined && onDisk === expect)) {
+    let changed = fileExists ? onDisk !== lastModified : onDisk !== null;
+    if (changed && onDisk !== null && await sameTextAsLast()) changed = false;
+    const kept = expect !== undefined && (onDisk === expect || (onDisk !== null && expectT != null && await diskText() === expectT));
+    if (changed && !kept) {
       saving = false;
       await conflict(onDisk);
       return;
     }
     const fh = await dir.getFileHandle(FILE, { create: true });
+    const text = JSON.stringify(data, null, 2) + "\n";
     const w = await fh.createWritable();
-    await w.write(JSON.stringify(data, null, 2) + "\n");
+    await w.write(text);
     await w.close();
     lastModified = (await fh.getFile()).lastModified;
+    lastText = text;
     fileExists = true;
     if (seq === editSeq) dirty = false;
     setStatus("Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
@@ -490,7 +513,8 @@ async function conflict(onDisk) {
     await w.close();
   } catch { copyName = ""; }
   // If the file has changed again by the time Lauren clicks, the write finds that and asks again.
-  const keep = ["Keep this page's version", () => { hideGate(); readOnly = false; expectDisk = onDisk; dirty = true; queueWrite(); }, !missing];
+  const shownText = missing ? null : await diskText();
+  const keep = ["Keep this page's version", () => { hideGate(); readOnly = false; expectDisk = onDisk; expectText = shownText; dirty = true; queueWrite(); }, !missing];
   const saved = copyName ? `This page's version is also saved as ${copyName}. `
     : "Saving a copy of this page's version failed, so loading the file's version would lose your edits here. ";
   if (missing) {
@@ -651,7 +675,7 @@ async function load() {
       "Otherwise start a new, empty task list here.", [
       ["Try again", openFile],
       ["Start a new task list", () => {
-        data = emptyData(); fileExists = false; lastModified = null; readOnly = false;
+        data = emptyData(); fileExists = false; lastModified = null; lastText = null; readOnly = false;
         hideGate(); render(); save(); setStatus("Started a new task list");
       }, true],
     ]);
@@ -660,6 +684,7 @@ async function load() {
   data = result.data;
   fileExists = true;
   lastModified = result.lastModified;
+  lastText = result.text;
   dirty = false;
   readOnly = false;
   hideGate();
@@ -686,6 +711,10 @@ async function checkForOutsideChanges() {
     const onDisk = await diskState();
     const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
     if (!changed || readOnly || saving || saveTimer) return;
+    if (onDisk !== null && await sameTextAsLast()) { // only the timestamp moved
+      if (!dirty && $("fileStatus").className === "error") setStatus("Loaded");
+      return;
+    }
     if (dirty || seq !== editSeq) queueWrite(); // the write finds the change and asks
     else if (onDisk === null) setStatus(`${FILE} is missing from the folder. The page will ask before saving.`, true);
     else await load();
