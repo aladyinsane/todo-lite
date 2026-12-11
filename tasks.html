@@ -580,9 +580,22 @@ async function dailyBackup() {
     const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
     await w.write(text);
     await w.close();
+    await pruneBackups(bdir);
   } catch (e) {
     console.warn("Backup failed", e);
   }
+}
+
+// Keep the last BACKUP_DAYS days of daily backups. Only files named tasks-YYYY-MM-DD.json are touched.
+const BACKUP_DAYS = 14;
+async function pruneBackups(bdir) {
+  const keepFrom = Recur.addDays(today(), -(BACKUP_DAYS - 1));
+  const old = [];
+  for await (const [name, h] of bdir.entries()) {
+    const m = /^tasks-(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
+    if (h.kind === "file" && m && m[1] < keepFrom) old.push(name);
+  }
+  for (const name of old) await bdir.removeEntry(name);
 }
 
 function setStatus(msg, isError = false) {
