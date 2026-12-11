@@ -65,6 +65,7 @@
   .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
   .meta .overdue { color: var(--danger); }
   #completedBox { margin-top: 18px; }
+  #archiveBtn { margin: 0 0 6px -8px; font-size: 12px; }
   #completedBox summary { cursor: pointer; padding: 6px 0; font-weight: 600; color: var(--muted); }
   .empty { color: var(--muted); padding: 24px 0; }
   .groupHead { margin: 20px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); list-style: none; }
@@ -137,7 +138,7 @@
     </div>
     <form id="addTask"><input placeholder="+ Add a task" aria-label="Add a task"></form>
     <ul class="tasks" id="openTasks"></ul>
-    <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><ul class="tasks" id="doneTasks"></ul></details>
+    <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><button class="linkBtn" id="archiveBtn" hidden></button><ul class="tasks" id="doneTasks"></ul></details>
   </main>
 
   <section id="detail" hidden>
@@ -500,6 +501,66 @@ async function conflict(onDisk) {
   }
 }
 
+// ---------- archive ----------
+// Completed tasks older than ARCHIVE_DAYS move to archive-<year completed>.json in the same folder.
+// Each archive file is added to, never replaced. The archive is written first, so if that fails
+// the tasks stay in tasks.json and nothing is lost.
+const ARCHIVE_DAYS = 30;
+function archivable() {
+  const cutoff = new Date(Date.now() - ARCHIVE_DAYS * 864e5).toISOString();
+  return data.tasks.filter((t) => t.done && t.completedAt && t.completedAt < cutoff);
+}
+
+async function archiveOld() {
+  const tasks = archivable();
+  if (!tasks.length || readOnly) return;
+  if (!confirm(`Move ${tasks.length} completed task(s) to the archive file(s) in "${dir.name}"? They will no longer show here.`)) return;
+  $("app").inert = true;
+  setStatus("Archiving...");
+  try {
+    // Runs in the write queue, so it never overlaps a save. A failure must not break the queue.
+    const job = writeChain.then(async () => {
+      const byYear = new Map();
+      for (const t of tasks) {
+        const y = t.completedAt.slice(0, 4);
+        if (!byYear.has(y)) byYear.set(y, []);
+        byYear.get(y).push(t);
+      }
+      for (const [year, list] of byYear) {
+        const name = `archive-${year}.json`;
+        let arch = { version: 1, tasks: [] };
+        let fh;
+        try {
+          fh = await dir.getFileHandle(name);
+          const text = await (await fh.getFile()).text();
+          arch = JSON.parse(text);
+          if (!Array.isArray(arch.tasks)) throw new Error(`${name} has no tasks list`);
+        } catch (e) {
+          if (e.name !== "NotFoundError") throw new Error(`could not read ${name} (${e.message}); it was not changed`);
+          fh = await dir.getFileHandle(name, { create: true });
+        }
+        const have = new Set(arch.tasks.map((t) => t.id));
+        for (const t of list) if (!have.has(t.id)) arch.tasks.push({ ...t, list: listById(t.listId)?.name || "" });
+        const w = await fh.createWritable();
+        await w.write(JSON.stringify(arch, null, 2) + "\n");
+        await w.close();
+      }
+    });
+    writeChain = job.catch(() => {});
+    await job;
+  } catch (e) {
+    if ($("gate").hidden) $("app").inert = false;
+    setStatus("Archive failed: " + e.message + ". Nothing was removed.", true);
+    return;
+  }
+  const ids = new Set(tasks.map((t) => t.id));
+  data.tasks = data.tasks.filter((t) => !ids.has(t.id));
+  if (selectedId && ids.has(selectedId)) selectedId = null;
+  if ($("gate").hidden) $("app").inert = false;
+  save(); render();
+  setStatus(`Archived ${ids.size} task(s)`);
+}
+
 // Once a day, copy tasks.json as it is on disk to backups/tasks-YYYY-MM-DD.json
 // (only if that day's copy does not exist, and only a non-empty file).
 async function dailyBackup() {
@@ -805,6 +866,9 @@ function renderMain() {
   $("doneTasks").replaceChildren(...done.map((t) => taskRow(t)));
   $("doneCount").textContent = done.length;
   $("completedBox").hidden = !done.length;
+  const old = archivable();
+  $("archiveBtn").hidden = !old.length;
+  $("archiveBtn").textContent = `Archive tasks completed over ${ARCHIVE_DAYS} days ago, in all lists (${old.length})`;
 }
 
 function renderDetail() {
@@ -883,6 +947,7 @@ $("deleteList").onclick = () => {
 };
 
 const sel = () => taskById(selectedId);
+$("archiveBtn").onclick = archiveOld;
 $("dClose").onclick = () => { selectedId = null; render(); };
 $("dCheck").onclick = () => toggleDone(sel());
 // Save the title as you type, so closing the tab mid-edit keeps it. An empty title is not saved.
