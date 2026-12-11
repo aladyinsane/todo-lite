@@ -6,7 +6,6 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-
 ## In progress
 
 - Backups to a chosen folder (2026-12-12): tasks.json moves to a local folder (Lauren: sync conflicts); the daily backup goes to a OneDrive folder she picks once, 3 days kept (Lauren chose B and 3). Branch `backup-folder` (bc37eb1), tested in the pane; fresh qa-peer running; then a PR.
