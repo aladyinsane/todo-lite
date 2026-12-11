@@ -6,9 +6,10 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Copy `tasks.html` to a OneDrive folder at work, open it in Edge, Choose folder, Start a new task list.
 
 ## In progress
+
+- Load/Keep screen at work (2026-12-11): OneDrive moves the timestamp without changing the text. Fix: compare text when the timestamp moves (branch `same-content`, 10c1ba7). Tested in the pane; fresh qa-peer running; then a PR. Lauren uses one laptop; staying on OneDrive.
 
 ## Ready
 
@@ -18,6 +19,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-11: In use at work (Lauren: "it's working well").
 - 2026-12-11: Round 2 merged (PR #1, dcdfc87, Lauren: "Yes please merge"): archive button, backups kept 14 days, search, `docs/copilot-prompts.md`. qa-peer passed with one fix (a1ea651). Branch and worktree deleted.
 - 2026-12-11: STATUS moved here from `C:\dev\STATUS.md`; public repo `aladyinsane/todo-lite` created and pushed. Old task-kit drafts in `C:\dev\_method-work\task-kit` deleted.
 - 2026-12-11: First version merged to `main` (aed4351, Lauren: "if all is good, we can merge"). Lists, steps, My Day, Planned, clickable #tags plus Untagged, Outlook-style repeats, safe saving, dark black-and-teal look. Six qa-peer rounds; the last passed with one nit (above). Branch and worktree deleted.
