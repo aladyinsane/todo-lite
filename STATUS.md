@@ -6,10 +6,11 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
+- Merge PR #2 (OneDrive timestamp fix)? https://github.com/aladyinsane/todo-lite/pull/2
 
 ## In progress
 
-- Load/Keep screen at work (2026-12-11): OneDrive moves the timestamp without changing the text. Fix: compare text when the timestamp moves (branch `same-content`, 10c1ba7). Tested in the pane; fresh qa-peer running; then a PR. Lauren uses one laptop; staying on OneDrive.
+- Load/Keep screen at work (2026-12-11): OneDrive moves the timestamp without changing the text. Fix: compare text when the timestamp moves (branch `same-content`, 10c1ba7). qa-peer passed; its should-fix and nit fixed and tested in the pane. PR #2 open. Lauren uses one laptop; staying on OneDrive.
 
 ## Ready
 
