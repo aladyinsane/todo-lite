@@ -7,11 +7,11 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 ## Waiting on Lauren
 
 - Copy `tasks.html` to a OneDrive folder at work, open it in Edge, Choose folder, Start a new task list.
-- OK to start step 2 of round 2.
+- OK to start step 3 of round 2 (search).
 
 ## In progress
 
-Round 2 (2026-12-11), branch `round2` in `C:\dev\todo-lite-wt\round2`. Lauren OK'd the steps. Step 1 done (0232393, with `docs/copilot-prompts.md`):
+Round 2 (2026-12-11), branch `round2` in `C:\dev\todo-lite-wt\round2`. Lauren OK'd the steps. Steps 1 (0232393, with `docs/copilot-prompts.md`) and 2 (615ffd9) done:
 1. Archive button: shows only when Completed is open. "Archive tasks completed over 30 days ago" moves them to `archive-<year>.json` in the same folder (added to, never overwritten), after a confirm with the count. The archive is written before `tasks.json`, so a failed write loses nothing. Check: screenshot, then you click it in the pane.
 2. Backups: keep the last 14 days of `backups\tasks-*.json`, delete older ones (only files matching that name). Check: a test folder with 20 old backups ends with 14.
 3. Search: a box at the top of the sidebar. Matches title, steps and notes, ignoring case. Results grouped by list like a tag view, completed matches in Completed. Esc clears it. Check: screenshot of a search.
