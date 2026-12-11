@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks</title>
+<style>
+  :root {
+    color-scheme: dark;
+    accent-color: #5fd4c4;
+    --bg: #000000;        /* page */
+    --side: #0c0c0c;      /* sidebar and detail pane */
+    --card: #161616;      /* task rows, cards, inputs */
+    --hover: #222222;
+    --line: #262626;
+    --text: #ededed;
+    --muted: #8a8a8a;
+    --accent: #5fd4c4;    /* titles, tags, links */
+    --accentBg: #10302b;  /* selected row */
+    --danger: #ff7b7b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 "Aptos", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, textarea, select { font: inherit; color: var(--text); background: transparent; }
+  input:focus, textarea:focus, select:focus { outline: none; }
+  :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+  ::placeholder { color: var(--muted); }
+  #app { display: flex; height: 100vh; }
+
+  /* Sidebar */
+  #sidebar { width: 240px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  #sidebar nav { padding: 10px 8px; }
+  .navItem { display: flex; justify-content: space-between; width: 100%; padding: 7px 12px; border: 0; border-radius: 6px; background: none; text-align: left; color: var(--text); }
+  .navItem:hover { background: var(--hover); }
+  .navItem.active { background: var(--hover); font-weight: 600; }
+  .navItem .count { color: var(--muted); font-weight: 400; }
+  #sidebar hr { border: 0; border-top: 1px solid var(--line); margin: 0 16px; }
+  #newList { padding: 8px 20px; }
+  #newList input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
+  #newList input::placeholder { color: var(--accent); }
+  #fileStatus { margin-top: auto; padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+  #fileStatus.error { color: var(--danger); }
+
+  /* Main */
+  #main { flex: 1; overflow-y: auto; padding: 28px 40px; }
+  #viewHeader { display: flex; align-items: baseline; gap: 12px; }
+  #viewTitle { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+  #viewSub { color: var(--muted); }
+  #viewHeader .spacer { flex: 1; }
+  .linkBtn { border: 0; background: none; color: var(--muted); padding: 4px 8px; border-radius: 6px; }
+  .linkBtn:hover { background: var(--hover); color: var(--text); }
+  #addTask { margin: 18px 0 10px; }
+  #addTask input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  #addTask input:focus { border-color: var(--accent); }
+  ul.tasks { list-style: none; margin: 0; padding: 0; }
+  .task { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; margin: 3px 0; background: var(--card); border-radius: 6px; cursor: pointer; }
+  .task:hover { background: var(--hover); }
+  .task.selected { background: var(--accentBg); }
+  .check { flex: none; width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--muted); border-radius: 50%; background: transparent; padding: 0; color: var(--bg); font-size: 11px; line-height: 15px; }
+  .check:hover { border-color: var(--accent); }
+  .check.on { background: var(--accent); border-color: var(--accent); }
+  .task .body { flex: 1; min-width: 0; }
+  .task.done .title { text-decoration: line-through; color: var(--muted); }
+  .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
+  .meta .overdue { color: var(--danger); }
+  #completedBox { margin-top: 18px; }
+  #completedBox summary { cursor: pointer; padding: 6px 0; font-weight: 600; color: var(--muted); }
+  .empty { color: var(--muted); padding: 24px 0; }
+  .groupHead { margin: 20px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); list-style: none; }
+  .groupHead:first-child { margin-top: 4px; }
+  a.tag { color: var(--accent); text-decoration: none; }
+  a.tag:hover { text-decoration: underline; }
+  #tagNav .navItem { color: var(--accent); }
+  #tagNav .navItem.untagged { color: var(--muted); }
+  .navHead { padding: 10px 20px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+
+  /* Detail pane */
+  #detail { width: 340px; background: var(--side); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  #detail[hidden] { display: none; }
+  .card { background: var(--card); border-radius: 6px; padding: 10px 12px; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  #dTitle { flex: 1; border: 0; font-size: 16px; font-weight: 600; padding: 4px 0; }
+  #dSteps { list-style: none; margin: 6px 0 0; padding: 0; }
+  #dSteps li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+  #dSteps li span { flex: 1; }
+  #dSteps li.done span { text-decoration: line-through; color: var(--muted); }
+  #dSteps .del { border: 0; background: none; color: var(--muted); }
+  #addStep input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
+  #addStep input::placeholder { color: var(--accent); }
+  #detail label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  #dNotes { width: 100%; min-height: 120px; border: 0; resize: vertical; }
+  #detail .wide { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); text-align: left; }
+  #detail input[type=date], #detail input[type=number], #detail select { border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--card); }
+  #detail select option { background: var(--card); }
+  .fld { margin: 8px 0; }
+  #detail label.inl { display: inline; font-size: 14px; color: var(--text); margin: 0; }
+  .num { width: 56px; }
+  #rPreview { font-size: 12px; color: var(--muted); }
+  button.primary { border: 0; border-radius: 6px; background: var(--accent); color: var(--bg); font-weight: 600; padding: 6px 14px; }
+  #detailFoot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+  #dDelete { border: 0; background: none; color: var(--danger); }
+
+  /* Gate */
+  #gate { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+  #gate[hidden] { display: none; }
+  #gate .box { max-width: 420px; text-align: center; }
+  #gate button { margin: 6px; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--accent); color: var(--bg); font-weight: 600; }
+  #gate button.secondary { background: var(--hover); color: var(--text); font-weight: 400; }
+  #gateMsg { color: var(--muted); }
+  #testBanner { background: #4a3f12; color: #f5e6a8; padding: 4px 16px; font-size: 12px; }
+
+  /* Scrollbars */
+  * { scrollbar-color: var(--line) transparent; }
+</style>
+</head>
+<body>
+<div id="testBanner" hidden>Test mode: tasks are kept in this browser's private storage, not in a file.</div>
+<div id="app" inert>
+  <aside id="sidebar">
+    <nav id="smartNav"></nav>
+    <hr>
+    <nav id="listNav"></nav>
+    <form id="newList"><input placeholder="+ New list" aria-label="New list"></form>
+    <hr>
+    <nav id="tagNav"></nav>
+    <div id="fileStatus"></div>
+  </aside>
+
+  <main id="main">
+    <div id="viewHeader">
+      <h1 id="viewTitle"></h1>
+      <span id="viewSub"></span>
+      <span class="spacer"></span>
+      <button class="linkBtn" id="renameList">Rename list</button>
+      <button class="linkBtn" id="deleteList">Delete list</button>
+    </div>
+    <form id="addTask"><input placeholder="+ Add a task" aria-label="Add a task"></form>
+    <ul class="tasks" id="openTasks"></ul>
+    <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><ul class="tasks" id="doneTasks"></ul></details>
+  </main>
+
+  <section id="detail" hidden>
+    <div class="card">
+      <div class="row">
+        <button class="check" id="dCheck" aria-label="Complete"></button>
+        <input id="dTitle" aria-label="Title">
+        <button class="linkBtn" id="dClose" aria-label="Close">&#10005;</button>
+      </div>
+      <ul id="dSteps"></ul>
+      <form id="addStep"><input placeholder="+ Add step" aria-label="Add step"></form>
+    </div>
+    <div class="card"><button class="wide" id="dMyDay"></button></div>
+    <div class="card">
+      <label for="dDue">Due date</label>
+      <div class="row"><input type="date" id="dDue"><button class="linkBtn" id="dDueClear">Clear</button></div>
+    </div>
+    <div class="card">
+      <label>Repeat</label>
+      <div class="row"><span id="rSummary" style="flex:1"></span><button class="linkBtn" id="rEdit"></button><button class="linkBtn" id="rRemove">Remove</button></div>
+      <form id="rForm" hidden>
+        <div class="fld">
+          <select id="rFreq"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select>
+        </div>
+        <div class="fld">
+          <label class="inl"><input type="radio" name="rMode" value="fixed"> On a schedule</label>
+          <label class="inl"><input type="radio" name="rMode" value="afterDone"> After I complete it</label>
+        </div>
+        <div class="fld">Every <input type="number" id="rInterval" min="1" max="99" class="num"> <span id="rUnit"></span><span id="rAfterText"> after completion</span></div>
+        <div class="fld" id="rDailyOpts"><label class="inl"><input type="checkbox" id="rWeekdays"> Every weekday (Mon to Fri) instead</label></div>
+        <div class="fld" id="rWeeklyOpts"></div>
+        <div class="fld" id="rMonthOpts">
+          <div id="rMonthWrap">In <select id="rMonth"></select></div>
+          <label class="inl"><input type="radio" name="rBy" value="day"> Day <input type="number" id="rDay" min="1" max="31" class="num"></label><br>
+          <label class="inl"><input type="radio" name="rBy" value="nth"> The <select id="rNth"></select> <select id="rKind"></select></label>
+        </div>
+        <div class="fld">Ends<br>
+          <label class="inl"><input type="radio" name="rEnd" value="never"> Never</label><br>
+          <label class="inl"><input type="radio" name="rEnd" value="count"> After <input type="number" id="rCount" min="1" max="999" class="num"> times</label><br>
+          <label class="inl"><input type="radio" name="rEnd" value="date"> By <input type="date" id="rEndDate"></label>
+        </div>
+        <div class="fld" id="rPreview"></div>
+        <div class="row"><button type="submit" class="primary">Save</button><button type="button" class="linkBtn" id="rCancel">Cancel</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <label for="dList">List</label>
+      <select id="dList" class="wide"></select>
+    </div>
+    <div class="card">
+      <label for="dNotes">Notes</label>
+      <textarea id="dNotes" placeholder="Add a note"></textarea>
+    </div>
+    <div id="detailFoot"><span id="dCreated"></span><button id="dDelete">Delete task</button></div>
+  </section>
+</div>
+
+<div id="gate">
+  <div class="box">
+    <h2>Tasks</h2>
+    <p id="gateMsg">Loading...</p>
+    <div id="gateButtons"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  Object.assign(n, props);
+  for (const k of kids) n.append(k);
+  return n;
+};
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const pad = (n) => String(n).padStart(2, "0");
+const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => dateStr(new Date());
+const fmtDate = (s) => new Date(s + "T00:00").toLocaleDateString(undefined,
+  { weekday: "short", month: "short", day: "numeric", ...(s.slice(0, 4) !== String(new Date().getFullYear()) && { year: "numeric" }) });
+
+// ==RECUR START== (tests/recur.test.mjs loads this block on its own)
+// Recurrence rules, modeled on Outlook Tasks. Dates are "YYYY-MM-DD" strings; math is done in UTC to avoid
+// daylight-saving surprises.
+// rule = {
+//   freq: "daily" | "weekly" | "monthly" | "yearly", interval: N, mode: "fixed" | "afterDone",
+//   weekdays: bool (daily: every weekday), days: [0..6] (weekly, 0 = Sunday),
+//   by: "day" | "nth", day: 1..31, nth: 1..4 or -1 (last), kind: "day" | "weekday" | "weekend" | "0".."6",
+//   month: 0..11 (yearly), start: date of the first occurrence (keeps "every N" aligned),
+//   end: { type: "never" | "count" | "date", count, date }, occurrence: which occurrence this task is (1 = first)
+// }
+const Recur = (() => {
+  const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const addDays = (s, n) => { const d = parse(s); d.setUTCDate(d.getUTCDate() + n); return fmt(d); };
+  const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
+  const dow = (s) => parse(s).getUTCDay();
+  const daysInMonth = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const ymd = (y, m, d) => fmt(new Date(Date.UTC(y, m, d)));
+  const addMonths = (s, n) => {
+    const d = parse(s);
+    const total = d.getUTCFullYear() * 12 + d.getUTCMonth() + n;
+    const y = Math.floor(total / 12), m = total % 12;
+    return ymd(y, m, Math.min(d.getUTCDate(), daysInMonth(y, m)));
+  };
+
+  const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const NTH_NAMES = { 1: "first", 2: "second", 3: "third", 4: "fourth", "-1": "last" };
+  const kindName = (k) => (k === "day" ? "day" : k === "weekday" ? "weekday" : k === "weekend" ? "weekend day" : DAY_NAMES[Number(k)]);
+
+  function kindMatches(kind, d) {
+    if (kind === "day") return true;
+    if (kind === "weekday") return d >= 1 && d <= 5;
+    if (kind === "weekend") return d === 0 || d === 6;
+    return Number(kind) === d;
+  }
+
+  // The date in month m of year y that the rule picks. Day 31 in a 30-day month means the last day, as in Outlook.
+  function dateInMonth(y, m, r) {
+    if (r.by !== "nth") return ymd(y, m, Math.min(r.day, daysInMonth(y, m)));
+    const matches = [];
+    for (let d = 1; d <= daysInMonth(y, m); d++) if (kindMatches(r.kind, new Date(Date.UTC(y, m, d)).getUTCDay())) matches.push(ymd(y, m, d));
+    return r.nth === -1 ? matches[matches.length - 1] : matches[r.nth - 1];
+  }
+
+  // The first scheduled date strictly after `after` (and not before the series start).
+  function nextAfter(r, after) {
+    const n = Math.max(1, r.interval | 0);
+    const start = r.start || addDays(after, 1);
+    if (r.freq === "daily") {
+      if (r.weekdays) {
+        let d = addDays(after < start ? addDays(start, -1) : after, 1);
+        while (dow(d) === 0 || dow(d) === 6) d = addDays(d, 1);
+        return d;
+      }
+      const gap = daysBetween(start, after);
+      return gap < 0 ? start : addDays(start, (Math.floor(gap / n) + 1) * n);
+    }
+    if (r.freq === "weekly") {
+      const days = r.days && r.days.length ? r.days : [dow(start)];
+      const anchor = addDays(start, -dow(start)); // Sunday of the start week
+      let d = addDays(after < start ? addDays(start, -1) : after, 1);
+      for (let i = 0; i < 7 * n + 7; i++, d = addDays(d, 1)) {
+        if (days.includes(dow(d)) && Math.floor(daysBetween(anchor, d) / 7) % n === 0) return d;
+      }
+      return null;
+    }
+    // monthly and yearly
+    const s = parse(start);
+    const startYM = s.getUTCFullYear() * 12 + s.getUTCMonth();
+    const a = parse(after < start ? start : after);
+    const fromYM = a.getUTCFullYear() * 12 + a.getUTCMonth();
+    const step = r.freq === "yearly" ? 12 * n : n;
+    for (let ym = fromYM; ym <= fromYM + step * 3 + 12; ym++) {
+      const y = Math.floor(ym / 12), m = ym % 12;
+      if ((ym - startYM) % step !== 0 && r.freq === "monthly") continue;
+      if (r.freq === "yearly" && (m !== r.month || (y - s.getUTCFullYear()) % n !== 0)) continue;
+      const c = dateInMonth(y, m, r);
+      if (c > after && c >= start) return c;
+    }
+    return null;
+  }
+
+  // First occurrence on or after a date: used when a rule is first set. It is the first day that fits the
+  // pattern; "every N" then counts from that day.
+  const firstOnOrAfter = (r, date) =>
+    (r.mode === "afterDone" ? date : nextAfter({ ...r, interval: 1, start: date }, addDays(date, -1)));
+
+  // The due date of the next task once this one is completed, or null when the series has ended.
+  function next(r, due, completedOn) {
+    const n = Math.max(1, r.interval | 0);
+    let d;
+    if (r.mode === "afterDone") {
+      d = r.freq === "daily" ? addDays(completedOn, n)
+        : r.freq === "weekly" ? addDays(completedOn, 7 * n)
+        : addMonths(completedOn, r.freq === "monthly" ? n : 12 * n);
+    } else {
+      d = nextAfter(r, due);
+    }
+    if (!d) return null;
+    if (r.end?.type === "count" && (r.occurrence || 1) >= r.end.count) return null;
+    if (r.end?.type === "date" && d > r.end.date) return null;
+    return d;
+  }
+
+  function describe(r) {
+    const n = Math.max(1, r.interval | 0);
+    const unit = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[r.freq];
+    const every = n === 1 ? `Every ${unit}` : `Every ${n} ${unit}s`;
+    let text;
+    if (r.mode === "afterDone") text = `${n} ${unit}${n === 1 ? "" : "s"} after each one is completed`;
+    else if (r.freq === "daily") text = r.weekdays ? "Every weekday" : every;
+    else if (r.freq === "weekly") text = `${every} on ${(r.days || []).slice().sort().map((d) => DAY_NAMES[d].slice(0, 3)).join(", ")}`;
+    else {
+      const which = r.by === "nth" ? `the ${NTH_NAMES[r.nth]} ${kindName(r.kind)}` : `day ${r.day}`;
+      text = r.freq === "monthly" ? `${every} on ${which}` : `${every} on ${which} of ${MONTH_NAMES[r.month]}`;
+      if (r.freq === "yearly" && r.by !== "nth") text = `${every} on ${MONTH_NAMES[r.month]} ${r.day}`;
+    }
+    if (r.end?.type === "count") text += `, ${r.end.count} times`;
+    if (r.end?.type === "date") text += `, until ${r.end.date}`;
+    return text;
+  }
+
+  return { nextAfter, firstOnOrAfter, next, describe, addDays, DAY_NAMES, MONTH_NAMES, NTH_NAMES, kindName };
+})();
+// ==RECUR END==
+
+// ---------- storage ----------
+// The folder handle is kept in IndexedDB so the page can reopen the same folder next time.
+const TEST_MODE = new URLSearchParams(location.search).has("test");
+const FILE = "tasks.json";
+let dir = null;            // folder handle
+let fileExists = false;    // tasks.json existed when we last read or wrote it
+let lastModified = null;   // its lastModified then
+let dirty = false;         // there are edits not yet written to tasks.json
+let readOnly = false;      // true while a message screen is up: nothing is written
+let expectDisk;           // set when Lauren chose "keep this page's version": the file state she was shown.
+                           // The next write overwrites only if the file is still in that state.
+let saving = false;
+let saveTimer = null;
+let retryTimer = null;
+let editSeq = 0;           // goes up on every edit; a reload that started before an edit is thrown away
+let writeChain = Promise.resolve(); // writes run one after another, never overlapping
+
+function idb(op, value) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("todo-lite", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const tx = req.result.transaction("kv", op === "get" ? "readonly" : "readwrite");
+      const store = tx.objectStore("kv");
+      const r = op === "get" ? store.get("dir") : store.put(value, "dir");
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    };
+  });
+}
+
+function emptyData() {
+  return { version: 1, lists: [{ id: newId(), name: "Tasks" }], tasks: [] };
+}
+
+// The file's state on disk: null if it does not exist, else its lastModified.
+async function diskState() {
+  try {
+    return (await (await dir.getFileHandle(FILE)).getFile()).lastModified;
+  } catch (e) {
+    if (e.name === "NotFoundError") return null;
+    throw e;
+  }
+}
+
+// Reads tasks.json. A missing file starts a new task list. An empty or broken file is an error:
+// the page will not overwrite it.
+async function readFile() {
+  let fh;
+  try {
+    fh = await dir.getFileHandle(FILE);
+  } catch (e) {
+    if (e.name !== "NotFoundError") throw e;
+    return { data: emptyData(), isNew: true };
+  }
+  let file, text;
+  try {
+    file = await fh.getFile();
+    text = await file.text();
+  } catch (e) {
+    // The file can vanish after we found it (OneDrive replacing it): treat that as missing too.
+    if (e.name !== "NotFoundError") throw e;
+    return { data: emptyData(), isNew: true };
+  }
+  if (!text.trim()) throw new Error("the file is empty");
+  const parsed = JSON.parse(text);
+  if (!Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) throw new Error("it is missing lists or tasks");
+  if (!parsed.lists.length) parsed.lists.push({ id: newId(), name: "Tasks" });
+  // Fill in anything missing (e.g. after a hand edit), so the page can show every task.
+  parsed.tasks = parsed.tasks.filter((t) => t && typeof t === "object").map((t) => ({
+    steps: [], notes: "", due: null, myDay: null, done: false, completedAt: null, createdAt: new Date().toISOString(),
+    ...t, id: t.id || newId(), title: String(t.title ?? "(no title)"), listId: t.listId ?? parsed.lists[0].id,
+    steps: Array.isArray(t.steps) ? t.steps : [], notes: String(t.notes ?? ""),
+  }));
+  return { data: parsed, lastModified: file.lastModified };
+}
+
+// Writes the page's tasks to tasks.json, unless the file changed (or vanished) since we last read or wrote it.
+async function writeFile() {
+  if (readOnly || !dirty) return;
+  const seq = editSeq;
+  saving = true;
+  setStatus("Saving...");
+  try {
+    await dailyBackup(); // the first write of a day keeps the file as it was before it
+    const expect = expectDisk;
+    expectDisk = undefined;
+    const onDisk = await diskState();
+    const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
+    if (changed && !(expect !== undefined && onDisk === expect)) {
+      saving = false;
+      await conflict(onDisk);
+      return;
+    }
+    const fh = await dir.getFileHandle(FILE, { create: true });
+    const w = await fh.createWritable();
+    await w.write(JSON.stringify(data, null, 2) + "\n");
+    await w.close();
+    lastModified = (await fh.getFile()).lastModified;
+    fileExists = true;
+    if (seq === editSeq) dirty = false;
+    setStatus("Saved " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  } catch (e) {
+    // Edits stay in memory and marked unsaved; try again shortly.
+    setStatus("Could not save (" + e.message + "). Trying again in 10 seconds. Do not close this tab.", true);
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(queueWrite, 10000);
+  } finally {
+    saving = false;
+  }
+}
+
+function queueWrite() {
+  writeChain = writeChain.then(writeFile);
+}
+
+function save() {
+  editSeq++;
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveTimer = null; queueWrite(); }, 300);
+}
+
+// tasks.json changed or vanished outside the page while this page had unsaved edits. Stop and let Lauren choose.
+// onDisk is the file's state now: null if it is gone, else its lastModified.
+async function conflict(onDisk) {
+  const missing = onDisk === null;
+  readOnly = true;
+  setStatus("Not saved: waiting for your choice", true);
+  let copyName = `tasks-conflict-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+  try {
+    const w = await (await dir.getFileHandle(copyName, { create: true })).createWritable();
+    await w.write(JSON.stringify(data, null, 2) + "\n");
+    await w.close();
+  } catch { copyName = ""; }
+  // If the file has changed again by the time Lauren clicks, the write finds that and asks again.
+  const keep = ["Keep this page's version", () => { hideGate(); readOnly = false; expectDisk = onDisk; dirty = true; queueWrite(); }, !missing];
+  const saved = copyName ? `This page's version is also saved as ${copyName}. `
+    : "Saving a copy of this page's version failed, so loading the file's version would lose your edits here. ";
+  if (missing) {
+    gate(`${FILE} is no longer in "${dir.name}" (it was moved, renamed or deleted outside this page). ` + saved +
+      "Keep this page's version to save it as a new tasks.json.", [keep]);
+  } else {
+    gate(`${FILE} was changed outside this page (for example by OneDrive) while you had unsaved edits here. ` + saved +
+      "Load the file's version, or keep this page's version and overwrite the file.", [
+      ["Load the file's version", openFile],
+      keep,
+    ]);
+  }
+}
+
+// Once a day, copy tasks.json as it is on disk to backups/tasks-YYYY-MM-DD.json
+// (only if that day's copy does not exist, and only a non-empty file).
+async function dailyBackup() {
+  if (TEST_MODE) return;
+  try {
+    const bdir = await dir.getDirectoryHandle("backups", { create: true });
+    const name = `tasks-${today()}.json`;
+    try {
+      await bdir.getFileHandle(name);
+      return;
+    } catch (e) {
+      if (e.name !== "NotFoundError") throw e;
+    }
+    let text;
+    try { text = await (await (await dir.getFileHandle(FILE)).getFile()).text(); } catch { return; }
+    if (!text.trim()) return;
+    const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
+    await w.write(text);
+    await w.close();
+  } catch (e) {
+    console.warn("Backup failed", e);
+  }
+}
+
+function setStatus(msg, isError = false) {
+  const s = $("fileStatus");
+  s.textContent = (dir ? dir.name + "/" + FILE + ": " : "") + msg;
+  s.className = isError ? "error" : "";
+}
+
+// Loads tasks.json and replaces what the page shows. Only called when there are no unsaved edits.
+// The page is locked while the file is read, so no edit can land in the middle; any text box is
+// closed first so it cannot keep old text.
+async function load() {
+  document.activeElement?.blur?.();
+  $("app").inert = true;
+  const seq = editSeq;
+  let result;
+  try {
+    result = await readFile();
+  } catch (e) {
+    readOnly = true;
+    gate(`Could not read ${FILE} in "${dir.name}": ${e.message}. The page will not change the file. ` +
+      "Fix it or restore a copy from the backups folder, then try again.", [["Try again", openFile]]);
+    return;
+  }
+  if (seq !== editSeq) { // cannot happen through the page (it is locked); kept as a safety net
+    if ($("gate").hidden) $("app").inert = false;
+    return;
+  }
+  if (result.isNew) {
+    if (fileExists && $("gate").hidden) {
+      // The file vanished during a background reload (e.g. OneDrive replacing it). Keep what the page shows.
+      $("app").inert = false;
+      setStatus(`${FILE} is missing from the folder. The page will ask before saving.`, true);
+      return;
+    }
+    // No tasks.json: ask before starting a new one, in case OneDrive has not brought it down yet.
+    readOnly = true;
+    gate(`There is no ${FILE} in "${dir.name}". If OneDrive is still syncing, wait and try again. ` +
+      "Otherwise start a new, empty task list here.", [
+      ["Try again", openFile],
+      ["Start a new task list", () => {
+        data = emptyData(); fileExists = false; lastModified = null; readOnly = false;
+        hideGate(); render(); save(); setStatus("Started a new task list");
+      }, true],
+    ]);
+    return;
+  }
+  data = result.data;
+  fileExists = true;
+  lastModified = result.lastModified;
+  dirty = false;
+  readOnly = false;
+  hideGate();
+  setStatus("Loaded");
+  if (!data.lists.some((l) => view.type === "list" && l.id === view.id) && view.type === "list") view = { type: "myday" };
+  if (view.type === "tag" && !data.tasks.some((t) => tagsOf(t.title).includes(view.tag))) view = { type: "myday" };
+  if (selectedId && !data.tasks.some((t) => t.id === selectedId)) selectedId = null;
+  render();
+  writeChain = writeChain.then(dailyBackup);
+}
+
+// Load behind a "Loading" screen, so nothing can be edited until the file is in.
+async function openFile() {
+  gate("Loading your tasks...", []);
+  await load();
+}
+
+// If another device (OneDrive) or an editor changed the file, reload it. Checked on focus and every 30 seconds.
+// With unsaved edits, a save is queued instead; it finds the change and asks.
+async function checkForOutsideChanges() {
+  if (!dir || readOnly || saving || saveTimer || !$("gate").hidden) return;
+  const seq = editSeq;
+  try {
+    const onDisk = await diskState();
+    const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
+    if (!changed || readOnly || saving || saveTimer) return;
+    if (dirty || seq !== editSeq) queueWrite(); // the write finds the change and asks
+    else if (onDisk === null) setStatus(`${FILE} is missing from the folder. The page will ask before saving.`, true);
+    else await load();
+  } catch { /* ignore */ }
+}
+window.addEventListener("focus", checkForOutsideChanges);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForOutsideChanges(); });
+setInterval(() => { if (!document.hidden) checkForOutsideChanges(); }, 30000);
+window.addEventListener("beforeunload", (e) => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
+
+async function useFolder(handle) {
+  dir = handle;
+  if (!TEST_MODE) await idb("put", handle);
+  await openFile();
+}
+
+function hideGate() {
+  $("gate").hidden = true;
+  $("app").inert = false;
+}
+
+// A message screen over the page. The page underneath cannot be clicked or typed into while it is up.
+function gate(msg, buttons) {
+  $("gate").hidden = false;
+  $("app").inert = true;
+  $("gateMsg").textContent = msg;
+  const b = $("gateButtons");
+  b.replaceChildren();
+  for (const [label, fn, secondary] of buttons) {
+    b.append(el("button", { textContent: label, className: secondary ? "secondary" : "", onclick: fn }));
+  }
+}
+
+async function pickFolder() {
+  try {
+    const h = await window.showDirectoryPicker({ id: "todo-lite", mode: "readwrite" });
+    await useFolder(h);
+  } catch (e) {
+    if (e.name !== "AbortError") gate("Could not open that folder: " + e.message, [["Choose folder", pickFolder]]);
+  }
+}
+
+async function start() {
+  if (TEST_MODE) {
+    $("testBanner").hidden = false;
+    await useFolder(await navigator.storage.getDirectory());
+    return;
+  }
+  if (!window.showDirectoryPicker) {
+    gate("This page needs Microsoft Edge or Google Chrome (it saves to a folder on your computer).", []);
+    return;
+  }
+  let saved = null;
+  try { saved = await idb("get"); } catch { /* no saved folder */ }
+  if (saved) {
+    if ((await saved.queryPermission({ mode: "readwrite" })) === "granted") return useFolder(saved);
+    gate(`Open your tasks folder "${saved.name}".`, [
+      ["Open " + saved.name, async () => {
+        if ((await saved.requestPermission({ mode: "readwrite" })) === "granted") useFolder(saved);
+      }],
+      ["Choose a different folder", pickFolder, true],
+    ]);
+    return;
+  }
+  gate("Choose the folder for your tasks. The page saves tasks.json there, plus a daily copy in a backups folder.", [["Choose folder", pickFolder]]);
+}
+
+// ---------- state ----------
+let data = emptyData();
+let view = { type: "myday" };   // myday | planned | list (id) | tag (tag) | untagged
+let selectedId = null;
+
+const listById = (id) => data.lists.find((l) => l.id === id);
+const taskById = (id) => data.tasks.find((t) => t.id === id);
+const inMyDay = (t) => t.myDay === today();
+
+// A tag is # followed by letters (any language), digits, _ or -, at the start or after a space. Matching ignores case.
+const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
+const tagsOf = (title) => [...title.matchAll(TAG_RE)].map((m) => m[2].toLowerCase());
+
+function tasksInView() {
+  if (view.type === "myday") return data.tasks.filter(inMyDay);
+  if (view.type === "planned") return data.tasks.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due));
+  if (view.type === "tag") return data.tasks.filter((t) => tagsOf(t.title).includes(view.tag));
+  if (view.type === "untagged") return data.tasks.filter((t) => !tagsOf(t.title).length);
+  return data.tasks.filter((t) => t.listId === view.id);
+}
+
+// ---------- actions ----------
+function addTask(title) {
+  const t = {
+    id: newId(), title, listId: view.type === "list" ? view.id : data.lists[0].id,
+    steps: [], notes: "", due: null, myDay: null, done: false,
+    createdAt: new Date().toISOString(), completedAt: null,
+  };
+  if (view.type === "myday") t.myDay = today();
+  if (view.type === "planned") t.due = today();
+  if (view.type === "tag" && !tagsOf(title).includes(view.tag)) t.title += " #" + view.tag;
+  data.tasks.push(t);
+  save(); render();
+}
+
+function toggleDone(t) {
+  t.done = !t.done;
+  t.completedAt = t.done ? new Date().toISOString() : null;
+  // Completing a repeating task creates the next one (once: unticking and reticking does not make another).
+  if (t.done && t.recurrence && !t.nextId) {
+    const r = t.recurrence;
+    const due = Recur.next(r, t.due || today(), today());
+    if (due) {
+      const n = {
+        ...t, id: newId(), done: false, completedAt: null, due, myDay: null, nextId: undefined,
+        steps: t.steps.map((s) => ({ ...s, id: newId(), done: false })),
+        recurrence: { ...r, occurrence: (r.occurrence || 1) + 1 },
+        createdAt: new Date().toISOString(),
+      };
+      data.tasks.push(n);
+      t.nextId = n.id;
+    }
+  }
+  save(); render();
+}
+
+function update(t, changes) {
+  Object.assign(t, changes);
+  save(); render();
+}
+
+// ---------- render ----------
+function navItem(label, count, active, onclick) {
+  return el("button", { className: "navItem" + (active ? " active" : ""), onclick },
+    el("span", { textContent: label }), el("span", { className: "count", textContent: count || "" }));
+}
+
+function renderNav() {
+  const open = data.tasks.filter((t) => !t.done);
+  $("smartNav").replaceChildren(
+    navItem("My Day", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
+    navItem("Planned", open.filter((t) => t.due).length, view.type === "planned", () => go({ type: "planned" })),
+  );
+  $("listNav").replaceChildren(...data.lists.map((l) =>
+    navItem(l.name, open.filter((t) => t.listId === l.id).length, view.type === "list" && view.id === l.id, () => go({ type: "list", id: l.id }))));
+  const counts = new Map();
+  for (const t of open) for (const tag of new Set(tagsOf(t.title))) counts.set(tag, (counts.get(tag) || 0) + 1);
+  const tags = [...counts.keys()].sort();
+  const untagged = navItem("Untagged", open.filter((t) => !tagsOf(t.title).length).length, view.type === "untagged", () => go({ type: "untagged" }));
+  untagged.classList.add("untagged");
+  $("tagNav").replaceChildren(el("div", { className: "navHead", textContent: "Tags" }),
+    ...tags.map((tag) => navItem("#" + tag, counts.get(tag), view.type === "tag" && view.tag === tag, () => go({ type: "tag", tag }))), untagged);
+}
+
+// The title as text, with each #tag as a link to that tag's view.
+function titleNode(title) {
+  const span = el("span");
+  let last = 0;
+  for (const m of title.matchAll(TAG_RE)) {
+    const start = m.index + m[1].length;
+    span.append(title.slice(last, start));
+    const tag = m[2].toLowerCase();
+    const a = el("a", { className: "tag", href: "#", textContent: "#" + m[2] });
+    a.onclick = (e) => { e.preventDefault(); e.stopPropagation(); go({ type: "tag", tag }); };
+    span.append(a);
+    last = start + 1 + m[2].length;
+  }
+  span.append(title.slice(last));
+  return span;
+}
+
+function taskRow(t, showList = view.type !== "list") {
+  const check = el("button", { className: "check" + (t.done ? " on" : ""), textContent: t.done ? "✓" : "", title: t.done ? "Mark not done" : "Complete" });
+  check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
+  const meta = el("div", { className: "meta" });
+  if (showList) meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
+  if (inMyDay(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
+  if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
+  if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
+  if (t.recurrence && !t.done) meta.append(el("span", { textContent: "\u{1F501} " + Recur.describe(t.recurrence), title: "Repeats" }));
+  if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
+  const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
+    check, el("div", { className: "body" }, el("div", { className: "title" }, titleNode(t.title)), meta));
+  li.onclick = () => { selectedId = t.id; render(); };
+  return li;
+}
+
+function renderMain() {
+  const isList = view.type === "list";
+  const list = isList ? listById(view.id) : null;
+  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : list.name;
+  $("viewSub").textContent = view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
+  $("renameList").hidden = $("deleteList").hidden = !isList;
+
+  const tasks = tasksInView();
+  const open = tasks.filter((t) => !t.done);
+  const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
+  if (view.type === "tag" || view.type === "untagged") {
+    // Group open tasks under a header for each list, in sidebar order.
+    $("openTasks").replaceChildren(...data.lists.flatMap((l) => {
+      const inList = open.filter((t) => t.listId === l.id);
+      return inList.length ? [el("li", { className: "groupHead", textContent: l.name }), ...inList.map((t) => taskRow(t, false))] : [];
+    }));
+  } else {
+    $("openTasks").replaceChildren(...open.map((t) => taskRow(t)));
+  }
+  if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: "No open tasks here." }));
+  $("doneTasks").replaceChildren(...done.map((t) => taskRow(t)));
+  $("doneCount").textContent = done.length;
+  $("completedBox").hidden = !done.length;
+}
+
+function renderDetail() {
+  const t = selectedId && taskById(selectedId);
+  $("detail").hidden = !t;
+  if (!t) return;
+  $("dCheck").className = "check" + (t.done ? " on" : "");
+  $("dCheck").textContent = t.done ? "✓" : "";
+  if (document.activeElement !== $("dTitle")) $("dTitle").value = t.title;
+  $("dSteps").replaceChildren(...t.steps.map((s) => {
+    const c = el("button", { className: "check" + (s.done ? " on" : ""), textContent: s.done ? "✓" : "" });
+    c.onclick = () => { s.done = !s.done; save(); render(); };
+    const del = el("button", { className: "del", textContent: "✕", title: "Delete step" });
+    del.onclick = () => { t.steps = t.steps.filter((x) => x !== s); save(); render(); };
+    return el("li", { className: s.done ? "done" : "" }, c, el("span", { textContent: s.title }), del);
+  }));
+  $("dMyDay").textContent = inMyDay(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
+  $("dDue").value = t.due || "";
+  $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
+  $("rEdit").textContent = t.recurrence ? "Edit" : "Set";
+  $("rRemove").hidden = !t.recurrence;
+  if ($("rForm").dataset.task !== t.id) $("rForm").hidden = true;
+  $("dList").replaceChildren(...data.lists.map((l) => el("option", { value: l.id, textContent: l.name, selected: l.id === t.listId })));
+  if (document.activeElement !== $("dNotes")) $("dNotes").value = t.notes;
+  $("dCreated").textContent = "Created " + new Date(t.createdAt).toLocaleDateString();
+}
+
+function render() {
+  renderNav();
+  renderMain();
+  renderDetail();
+}
+
+function go(v) {
+  view = v;
+  selectedId = null;
+  render();
+}
+
+// ---------- events ----------
+$("addTask").onsubmit = (e) => {
+  e.preventDefault();
+  const input = e.target.elements[0];
+  const title = input.value.trim();
+  if (title) addTask(title);
+  input.value = "";
+};
+
+$("newList").onsubmit = (e) => {
+  e.preventDefault();
+  const input = e.target.elements[0];
+  const name = input.value.trim();
+  if (!name) return;
+  const l = { id: newId(), name };
+  data.lists.push(l);
+  input.value = "";
+  save();
+  go({ type: "list", id: l.id });
+};
+
+$("renameList").onclick = () => {
+  const l = listById(view.id);
+  const name = prompt("Rename list", l.name);
+  if (name && name.trim()) { l.name = name.trim(); save(); render(); }
+};
+
+$("deleteList").onclick = () => {
+  if (data.lists.length === 1) { alert("You need at least one list."); return; }
+  const l = listById(view.id);
+  const n = data.tasks.filter((t) => t.listId === l.id).length;
+  if (!confirm(`Delete "${l.name}"` + (n ? ` and its ${n} task(s)?` : "?") + " This cannot be undone.")) return;
+  data.tasks = data.tasks.filter((t) => t.listId !== l.id);
+  data.lists = data.lists.filter((x) => x !== l);
+  save();
+  go({ type: "myday" });
+};
+
+const sel = () => taskById(selectedId);
+$("dClose").onclick = () => { selectedId = null; render(); };
+$("dCheck").onclick = () => toggleDone(sel());
+// Save the title as you type, so closing the tab mid-edit keeps it. An empty title is not saved.
+$("dTitle").oninput = () => { const v = $("dTitle").value.trim(); if (v) { sel().title = v; save(); renderNav(); renderMain(); } };
+$("dTitle").onchange = () => { if (!$("dTitle").value.trim()) renderDetail(); };
+$("dTitle").onkeydown = (e) => { if (e.key === "Enter") $("dTitle").blur(); };
+$("addStep").onsubmit = (e) => {
+  e.preventDefault();
+  const input = e.target.elements[0];
+  const title = input.value.trim();
+  if (title) { sel().steps.push({ id: newId(), title, done: false }); save(); render(); }
+  input.value = "";
+};
+$("dMyDay").onclick = () => update(sel(), { myDay: inMyDay(sel()) ? null : today() });
+$("dDue").onchange = () => update(sel(), { due: $("dDue").value || null });
+$("dDueClear").onclick = () => update(sel(), { due: null });
+$("dList").onchange = () => update(sel(), { listId: $("dList").value });
+$("dNotes").oninput = () => { sel().notes = $("dNotes").value; save(); renderMain(); };
+$("dDelete").onclick = () => {
+  const t = sel();
+  if (!confirm(`Delete "${t.title}"? This cannot be undone.`)) return;
+  data.tasks = data.tasks.filter((x) => x !== t);
+  selectedId = null;
+  save(); render();
+};
+
+// ---------- repeat editor ----------
+const radio = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
+const setRadio = (name, value) => { for (const r of document.querySelectorAll(`input[name=${name}]`)) r.checked = r.value === value; };
+
+// Fill the fixed choices once.
+$("rWeeklyOpts").append(...Recur.DAY_NAMES.map((d, i) =>
+  el("label", { className: "inl" }, el("input", { type: "checkbox", value: i, className: "rDay" }), " " + d.slice(0, 3) + " ")));
+$("rMonth").append(...Recur.MONTH_NAMES.map((m, i) => el("option", { value: i, textContent: m })));
+$("rNth").append(...[1, 2, 3, 4, -1].map((n) => el("option", { value: n, textContent: Recur.NTH_NAMES[n] })));
+$("rKind").append(...["day", "weekday", "weekend", "0", "1", "2", "3", "4", "5", "6"].map((k) => el("option", { value: k, textContent: Recur.kindName(k) })));
+
+function openRepeatForm() {
+  const t = sel();
+  const base = t.due || today();
+  const b = new Date(base + "T00:00");
+  const r = t.recurrence || {
+    freq: "weekly", interval: 1, mode: "fixed", weekdays: false, days: [b.getDay()],
+    by: "day", day: b.getDate(), nth: Math.min(4, Math.ceil(b.getDate() / 7)), kind: String(b.getDay()), month: b.getMonth(),
+    end: { type: "never" },
+  };
+  $("rFreq").value = r.freq;
+  setRadio("rMode", r.mode || "fixed");
+  $("rInterval").value = r.interval || 1;
+  $("rWeekdays").checked = !!r.weekdays;
+  for (const c of document.querySelectorAll(".rDay")) c.checked = (r.days || []).includes(Number(c.value));
+  $("rMonth").value = r.month ?? b.getMonth();
+  setRadio("rBy", r.by || "day");
+  $("rDay").value = r.day || b.getDate();
+  $("rNth").value = r.nth ?? 1;
+  $("rKind").value = r.kind ?? String(b.getDay());
+  setRadio("rEnd", r.end?.type || "never");
+  $("rCount").value = r.end?.count || 10;
+  $("rEndDate").value = r.end?.date || "";
+  $("rForm").dataset.task = t.id;
+  $("rForm").hidden = false;
+  refreshRepeatForm();
+}
+
+function readRepeatForm() {
+  const freq = $("rFreq").value;
+  const r = {
+    freq, interval: Math.max(1, Math.min(99, parseInt($("rInterval").value, 10) || 1)), mode: radio("rMode"),
+    weekdays: $("rWeekdays").checked,
+    days: [...document.querySelectorAll(".rDay:checked")].map((c) => Number(c.value)),
+    by: radio("rBy"), day: Math.max(1, Math.min(31, parseInt($("rDay").value, 10) || 1)),
+    nth: Number($("rNth").value), kind: $("rKind").value, month: Number($("rMonth").value),
+    end: { type: radio("rEnd") },
+  };
+  if (r.end.type === "count") r.end.count = Math.max(1, parseInt($("rCount").value, 10) || 1);
+  if (r.end.type === "date") r.end.date = $("rEndDate").value;
+  // Keep only the fields this kind of rule uses.
+  if (r.mode === "afterDone") { delete r.weekdays; delete r.days; delete r.by; delete r.day; delete r.nth; delete r.kind; delete r.month; }
+  else {
+    if (freq !== "daily") delete r.weekdays;
+    if (freq !== "weekly") delete r.days;
+    if (freq !== "monthly" && freq !== "yearly") { delete r.by; delete r.day; delete r.nth; delete r.kind; }
+    if (freq !== "yearly") delete r.month;
+    if (r.by === "day") { delete r.nth; delete r.kind; } else if (r.by) delete r.day;
+    if (r.weekdays) r.interval = 1;
+  }
+  return r;
+}
+
+// Show only the options that apply, and preview the next dates.
+function refreshRepeatForm() {
+  const freq = $("rFreq").value;
+  const after = radio("rMode") === "afterDone";
+  const n = parseInt($("rInterval").value, 10) || 1;
+  $("rUnit").textContent = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[freq] + (n === 1 ? "" : "s");
+  $("rAfterText").hidden = !after;
+  $("rDailyOpts").hidden = after || freq !== "daily";
+  $("rWeeklyOpts").hidden = after || freq !== "weekly";
+  $("rMonthOpts").hidden = after || (freq !== "monthly" && freq !== "yearly");
+  $("rMonthWrap").hidden = freq !== "yearly";
+  $("rInterval").disabled = !after && freq === "daily" && $("rWeekdays").checked;
+
+  const r = readRepeatForm();
+  const problem = repeatProblem(r);
+  let msg = problem || Recur.describe(r) + ".";
+  if (!problem && r.mode === "fixed") {
+    r.start = firstDate(r);
+    const dates = [r.start];
+    while (dates.length < 4 && dates[dates.length - 1]) {
+      r.occurrence = dates.length;
+      dates.push(Recur.next(r, dates[dates.length - 1], dates[dates.length - 1]));
+    }
+    msg += " Next: " + dates.filter(Boolean).map(fmtDate).join(", ");
+  }
+  $("rPreview").textContent = msg;
+}
+
+// The first due date for a rule on the selected task.
+function firstDate(r) {
+  const base = sel().due || today();
+  return r.mode === "fixed" ? Recur.firstOnOrAfter(r, base) : base;
+}
+
+// Why a rule cannot be saved, or "" if it can.
+function repeatProblem(r) {
+  if (r.freq === "weekly" && r.mode === "fixed" && !r.days.length) return "Pick at least one day.";
+  if (r.end.type === "date" && !r.end.date) return "Pick an end date.";
+  if (r.end.type === "date" && firstDate(r) > r.end.date) return `The end date is before the first date (${fmtDate(firstDate(r))}).`;
+  return "";
+}
+
+$("rEdit").onclick = openRepeatForm;
+$("rCancel").onclick = () => { $("rForm").hidden = true; };
+$("rForm").oninput = refreshRepeatForm;
+$("rForm").onchange = refreshRepeatForm;
+$("rRemove").onclick = () => { if (confirm("Stop repeating this task?")) update(sel(), { recurrence: null }); };
+$("rForm").onsubmit = (e) => {
+  e.preventDefault();
+  const t = sel();
+  const r = readRepeatForm();
+  if (repeatProblem(r)) return;
+  r.occurrence = t.recurrence?.occurrence || 1;
+  r.start = firstDate(r);
+  $("rForm").hidden = true;
+  update(t, { recurrence: r, due: r.start });
+};
+
+start();
+</script>
+</body>
+</html>
