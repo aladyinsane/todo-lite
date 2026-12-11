@@ -364,6 +364,7 @@ let lastText = null;       // its exact text then (OneDrive can touch the timest
 let dirty = false;         // there are edits not yet written to tasks.json
 let readOnly = false;      // true while a message screen is up: nothing is written
 let expectDisk;           // set when Lauren chose "keep this page's version": the file state she was shown.
+let expectText;            // and that file's text, so a later timestamp-only touch does not ask again
                            // The next write overwrites only if the file is still in that state.
 let saving = false;
 let saveTimer = null;
@@ -398,6 +399,11 @@ async function diskState() {
     if (e.name === "NotFoundError") return null;
     throw e;
   }
+}
+
+// The text of tasks.json now, or null if it cannot be read.
+async function diskText() {
+  try { return await (await (await dir.getFileHandle(FILE)).getFile()).text(); } catch { return null; }
 }
 
 // True if tasks.json still holds exactly the text we last read or wrote, even though its timestamp changed
@@ -452,12 +458,13 @@ async function writeFile() {
   setStatus("Saving...");
   try {
     await dailyBackup(); // the first write of a day keeps the file as it was before it
-    const expect = expectDisk;
-    expectDisk = undefined;
+    const expect = expectDisk, expectT = expectText;
+    expectDisk = expectText = undefined;
     const onDisk = await diskState();
     let changed = fileExists ? onDisk !== lastModified : onDisk !== null;
     if (changed && onDisk !== null && await sameTextAsLast()) changed = false;
-    if (changed && !(expect !== undefined && onDisk === expect)) {
+    const kept = expect !== undefined && (onDisk === expect || (onDisk !== null && expectT != null && await diskText() === expectT));
+    if (changed && !kept) {
       saving = false;
       await conflict(onDisk);
       return;
@@ -506,7 +513,8 @@ async function conflict(onDisk) {
     await w.close();
   } catch { copyName = ""; }
   // If the file has changed again by the time Lauren clicks, the write finds that and asks again.
-  const keep = ["Keep this page's version", () => { hideGate(); readOnly = false; expectDisk = onDisk; dirty = true; queueWrite(); }, !missing];
+  const shownText = missing ? null : await diskText();
+  const keep = ["Keep this page's version", () => { hideGate(); readOnly = false; expectDisk = onDisk; expectText = shownText; dirty = true; queueWrite(); }, !missing];
   const saved = copyName ? `This page's version is also saved as ${copyName}. `
     : "Saving a copy of this page's version failed, so loading the file's version would lose your edits here. ";
   if (missing) {
@@ -703,7 +711,10 @@ async function checkForOutsideChanges() {
     const onDisk = await diskState();
     const changed = fileExists ? onDisk !== lastModified : onDisk !== null;
     if (!changed || readOnly || saving || saveTimer) return;
-    if (onDisk !== null && await sameTextAsLast()) return; // only the timestamp moved
+    if (onDisk !== null && await sameTextAsLast()) { // only the timestamp moved
+      if (!dirty && $("fileStatus").className === "error") setStatus("Loaded");
+      return;
+    }
     if (dirty || seq !== editSeq) queueWrite(); // the write finds the change and asks
     else if (onDisk === null) setStatus(`${FILE} is missing from the folder. The page will ask before saving.`, true);
     else await load();
