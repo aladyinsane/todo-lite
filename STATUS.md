@@ -6,11 +6,10 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Merge PR #2 (OneDrive timestamp fix)? https://github.com/aladyinsane/todo-lite/pull/2
 
 ## In progress
 
-- Load/Keep screen at work (2026-12-11): OneDrive moves the timestamp without changing the text. Fix: compare text when the timestamp moves (branch `same-content`, 10c1ba7). qa-peer passed; its should-fix and nit fixed and tested in the pane. PR #2 open. Lauren uses one laptop; staying on OneDrive.
+- Backups to a chosen folder (2026-12-12): tasks.json moves to a local folder (Lauren: sync conflicts); the daily backup goes to a OneDrive folder she picks once, 3 days kept (Lauren chose B and 3). Branch `backup-folder` (bc37eb1), tested in the pane; fresh qa-peer running; then a PR.
 
 ## Ready
 
@@ -20,6 +19,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-12: PR #2 merged (33641c6, Lauren: "go ahead and merge it"): timestamp-only changes no longer show Load/Keep. Branch and worktree deleted.
 - 2026-12-11: In use at work (Lauren: "it's working well").
 - 2026-12-11: Round 2 merged (PR #1, dcdfc87, Lauren: "Yes please merge"): archive button, backups kept 14 days, search, `docs/copilot-prompts.md`. qa-peer passed with one fix (a1ea651). Branch and worktree deleted.
 - 2026-12-11: STATUS moved here from `C:\dev\STATUS.md`; public repo `aladyinsane/todo-lite` created and pushed. Old task-kit drafts in `C:\dev\_method-work\task-kit` deleted.
