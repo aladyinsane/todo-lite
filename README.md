@@ -27,7 +27,7 @@ Next time you open the page, click **Open** and allow access in Edge's prompt. I
 
 ## If something goes wrong
 
-- If `tasks.json` is empty or cannot be read, the page stops and does not change it. Restore the latest copy from `backups` (rename it to `tasks.json`), then click **Try again**.
+- If `tasks.json` is empty or cannot be read, the page stops and does not change it. Restore the latest copy from your backup folder or the local `backups` folder (rename it to `tasks.json`), then click **Try again**.
 - If OneDrive or another window changes `tasks.json`, the page reloads it (on focus, and every 30 seconds).
 - If the file changed while you had unsaved edits, the page stops and asks which version to keep. Your version is also saved as `tasks-conflict-<time>.json`.
 

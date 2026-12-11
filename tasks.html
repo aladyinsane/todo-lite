@@ -45,6 +45,7 @@
   #fileStatus { margin-top: auto; padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
   #fileStatus.error { color: var(--danger); }
   #backupLine { padding: 0 20px 10px; font-size: 12px; color: var(--muted); }
+  #backupLine.error { color: var(--danger); }
   #backupLine .linkBtn { font-size: 12px; padding: 0 4px; color: var(--accent); }
 
   /* Main */
@@ -615,28 +616,50 @@ async function backupAllowed() {
   try { return !!backupDir && (await backupDir.queryPermission({ mode: "readwrite" })) === "granted"; } catch { return false; }
 }
 
+let backedUpOn = null;     // the day a backup was made (or found), so later saves skip it
+let backupBusy = false;
+let backupError = "";      // shown in the sidebar when the chosen backup folder failed
+
+// Called before each save. The first time each day it captures tasks.json as it is on disk (before the
+// day's first save) and copies it in the background, so a slow backup folder never holds up a save.
 async function dailyBackup() {
-  if (TEST_MODE) return;
-  try {
-    const bdir = (await backupAllowed()) ? backupDir : await dir.getDirectoryHandle("backups", { create: true });
-    const name = `tasks-${today()}.json`;
-    try {
-      await bdir.getFileHandle(name);
-      return; // today's copy is already there
-    } catch (e) {
-      if (e.name !== "NotFoundError") throw e;
+  if (TEST_MODE || backupBusy || backedUpOn === today()) return;
+  let text;
+  try { text = await (await (await dir.getFileHandle(FILE)).getFile()).text(); } catch { return; }
+  if (!text.trim()) return;
+  backupBusy = true;
+  writeBackup(text).finally(() => { backupBusy = false; renderBackupLine(); });
+}
+
+async function writeBackup(text) {
+  const day = today();
+  const copyTo = async (bdir) => {
+    const name = `tasks-${day}.json`;
+    let have = false;
+    try { have = (await (await bdir.getFileHandle(name)).getFile()).size > 0; } catch (e) { if (e.name !== "NotFoundError") throw e; }
+    if (!have) {
+      const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(text);
+      await w.close();
     }
-    let text;
-    try { text = await (await (await dir.getFileHandle(FILE)).getFile()).text(); } catch { return; }
-    if (!text.trim()) return;
-    const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
-    await w.write(text);
-    await w.close();
     await pruneBackups(bdir);
-    // Old copies in the local backups folder are trimmed too, once backups go elsewhere.
-    if (bdir === backupDir) {
-      try { await pruneBackups(await dir.getDirectoryHandle("backups")); } catch { /* no local backups folder */ }
+  };
+  const local = async () => copyTo(await dir.getDirectoryHandle("backups", { create: true }));
+  try {
+    if (await backupAllowed()) {
+      try {
+        await copyTo(backupDir);
+        backupError = "";
+        // Old copies in the local backups folder are trimmed too, now that backups go elsewhere.
+        try { await pruneBackups(await dir.getDirectoryHandle("backups")); } catch { /* no local backups folder */ }
+      } catch (e) {
+        backupError = `Could not back up to "${backupDir.name}" (${e.message}). Today's copy is in the local backups folder.`;
+        await local();
+      }
+    } else {
+      await local();
     }
+    backedUpOn = day;
   } catch (e) {
     console.warn("Backup failed", e);
   }
@@ -656,10 +679,15 @@ async function pruneBackups(bdir) {
 async function renderBackupLine() {
   const line = $("backupLine"), text = $("backupText"), btn = $("backupBtn");
   line.hidden = TEST_MODE || !dir;
+  line.className = backupError ? "error" : "";
   if (line.hidden) return;
   if (!backupDir) {
     text.textContent = `Backups: in "${dir.name}\\backups".`;
     btn.textContent = "Choose backup folder";
+    btn.onclick = chooseBackupFolder;
+  } else if (backupError) {
+    text.textContent = backupError;
+    btn.textContent = "Change";
     btn.onclick = chooseBackupFolder;
   } else if (await backupAllowed()) {
     text.textContent = `Backups: in "${backupDir.name}".`;
@@ -670,7 +698,7 @@ async function renderBackupLine() {
     btn.textContent = "Allow";
     btn.onclick = async () => {
       try { await backupDir.requestPermission({ mode: "readwrite" }); } catch { /* declined */ }
-      queueBackup();
+      if (await backupAllowed()) queueBackup();
     };
   }
 }
@@ -686,7 +714,10 @@ async function chooseBackupFolder() {
   }
 }
 
+// Make today's copy in the (newly chosen or allowed) backup folder, even if one went to the local folder.
 function queueBackup() {
+  backedUpOn = null;
+  backupError = "";
   writeChain = writeChain.then(dailyBackup);
   renderBackupLine();
 }
@@ -782,6 +813,8 @@ window.addEventListener("beforeunload", (e) => { if (dirty || saving) { e.preven
 
 async function useFolder(handle) {
   dir = handle;
+  backedUpOn = null;
+  backupError = "";
   if (!TEST_MODE) {
     await idb("put", handle);
     try { backupDir = (await idb("get", undefined, "backupDir")) || null; } catch { backupDir = null; }
