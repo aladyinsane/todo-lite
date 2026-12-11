@@ -380,8 +380,15 @@ async function readFile() {
     if (e.name !== "NotFoundError") throw e;
     return { data: emptyData(), isNew: true };
   }
-  const file = await fh.getFile();
-  const text = await file.text();
+  let file, text;
+  try {
+    file = await fh.getFile();
+    text = await file.text();
+  } catch (e) {
+    // The file can vanish after we found it (OneDrive replacing it): treat that as missing too.
+    if (e.name !== "NotFoundError") throw e;
+    return { data: emptyData(), isNew: true };
+  }
   if (!text.trim()) throw new Error("the file is empty");
   const parsed = JSON.parse(text);
   if (!Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) throw new Error("it is missing lists or tasks");
