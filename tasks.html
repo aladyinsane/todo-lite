@@ -31,6 +31,9 @@
   /* Sidebar */
   #sidebar { width: 240px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
   #sidebar nav { padding: 10px 8px; }
+  #searchBox { padding: 12px 12px 0; }
+  #search { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
+  #search:focus { border-color: var(--accent); }
   .navItem { display: flex; justify-content: space-between; width: 100%; padding: 7px 12px; border: 0; border-radius: 6px; background: none; text-align: left; color: var(--text); }
   .navItem:hover { background: var(--hover); }
   .navItem.active { background: var(--hover); font-weight: 600; }
@@ -119,6 +122,7 @@
 <div id="testBanner" hidden>Test mode: tasks are kept in this browser's private storage, not in a file.</div>
 <div id="app" inert>
   <aside id="sidebar">
+    <div id="searchBox"><input id="search" type="search" placeholder="Search" aria-label="Search tasks" autocomplete="off"></div>
     <nav id="smartNav"></nav>
     <hr>
     <nav id="listNav"></nav>
@@ -741,7 +745,7 @@ async function start() {
 
 // ---------- state ----------
 let data = emptyData();
-let view = { type: "myday" };   // myday | planned | list (id) | tag (tag) | untagged
+let view = { type: "myday" };   // myday | planned | list (id) | tag (tag) | untagged | search (q)
 let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
@@ -752,11 +756,18 @@ const inMyDay = (t) => t.myDay === today();
 const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
 const tagsOf = (title) => [...title.matchAll(TAG_RE)].map((m) => m[2].toLowerCase());
 
+// Search: every word must appear in the title, a step or the notes (case ignored).
+function matches(t, q) {
+  const text = [t.title, t.notes, ...t.steps.map((s) => s.title)].join("\n").toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
+}
+
 function tasksInView() {
   if (view.type === "myday") return data.tasks.filter(inMyDay);
   if (view.type === "planned") return data.tasks.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due));
   if (view.type === "tag") return data.tasks.filter((t) => tagsOf(t.title).includes(view.tag));
   if (view.type === "untagged") return data.tasks.filter((t) => !tagsOf(t.title).length);
+  if (view.type === "search") return data.tasks.filter((t) => matches(t, view.q));
   return data.tasks.filter((t) => t.listId === view.id);
 }
 
@@ -859,14 +870,15 @@ function taskRow(t, showList = view.type !== "list") {
 function renderMain() {
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
-  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : list.name;
+  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
   $("viewSub").textContent = view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
   $("renameList").hidden = $("deleteList").hidden = !isList;
+  $("addTask").hidden = view.type === "search";
 
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
   const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
-  if (view.type === "tag" || view.type === "untagged") {
+  if (view.type === "tag" || view.type === "untagged" || view.type === "search") {
     // Group open tasks under a header for each list, in sidebar order.
     $("openTasks").replaceChildren(...data.lists.flatMap((l) => {
       const inList = open.filter((t) => t.listId === l.id);
@@ -875,7 +887,7 @@ function renderMain() {
   } else {
     $("openTasks").replaceChildren(...open.map((t) => taskRow(t)));
   }
-  if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: "No open tasks here." }));
+  if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: view.type === "search" ? (done.length ? "No open tasks match." : "No tasks match.") : "No open tasks here." }));
   $("doneTasks").replaceChildren(...done.map((t) => taskRow(t)));
   $("doneCount").textContent = done.length;
   $("completedBox").hidden = !done.length;
@@ -918,8 +930,27 @@ function render() {
 function go(v) {
   view = v;
   selectedId = null;
+  $("search").value = "";
   render();
 }
+
+// Typing in the search box shows matches as you type; clearing it or Esc goes back to where you were.
+let beforeSearch = null;
+$("search").oninput = () => {
+  const q = $("search").value.trim();
+  if (q) {
+    if (view.type !== "search") beforeSearch = view;
+    view = { type: "search", q };
+  } else if (view.type === "search") {
+    const b = beforeSearch;
+    const ok = b && (b.type !== "list" || data.lists.some((l) => l.id === b.id)) && (b.type !== "tag" || data.tasks.some((t) => tagsOf(t.title).includes(b.tag)));
+    view = ok ? b : { type: "myday" };
+  }
+  render();
+};
+$("search").onkeydown = (e) => {
+  if (e.key === "Escape") { $("search").value = ""; $("search").oninput(); $("search").blur(); }
+};
 
 // ---------- events ----------
 $("addTask").onsubmit = (e) => {

@@ -17,6 +17,8 @@ The page saves `tasks.json` in that folder, and once a day copies it to `backups
 - **My Day** shows what you added to it today. It starts empty each day.
 - **Planned** shows every task with a due date.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
+- **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.
+- **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
 - **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one.
 - Click a task to see its steps, notes, due date, list and repeat.
 
