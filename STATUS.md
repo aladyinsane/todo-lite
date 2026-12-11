@@ -6,9 +6,10 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
+- Merge PR #3 (local folder, backups to a chosen folder)? https://github.com/aladyinsane/todo-lite/pull/3 Then move tasks.json to a local folder and choose a OneDrive backup folder.
 ## In progress
 
-- Backups to a chosen folder (2026-12-12): tasks.json moves to a local folder (Lauren: sync conflicts); the daily backup goes to a OneDrive folder she picks once, 3 days kept (Lauren chose B and 3). Branch `backup-folder` (bc37eb1), tested in the pane; fresh qa-peer running; then a PR.
+- Backups to a chosen folder (2026-12-12): tasks.json moves to a local folder (Lauren: sync conflicts); the daily backup goes to a OneDrive folder she picks once, 3 days kept (Lauren chose B and 3). Branch `backup-folder`; qa-peer passed with 2 should-fix, both fixed and tested in the pane. PR #3 open.
 
 ## Ready
 
