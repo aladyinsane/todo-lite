@@ -9,7 +9,7 @@ A simple Microsoft To Do lookalike: one HTML file, no install, tasks saved to a 
 3. Click **Choose folder** and pick the folder where your tasks should live. Allow Edge to view and edit files there.
 4. The first time, click **Start a new task list**. (The page never creates `tasks.json` without asking, in case OneDrive is still bringing it down.)
 
-The page saves `tasks.json` in that folder, and once a day copies it to `backups\tasks-YYYY-MM-DD.json`. Next time you open the page, click **Open** and then allow access in Edge's prompt.
+The page saves `tasks.json` in that folder, and once a day copies it to `backups\tasks-YYYY-MM-DD.json`, keeping the last 14 days. Next time you open the page, click **Open** and then allow access in Edge's prompt.
 
 ## Use
 
@@ -17,6 +17,8 @@ The page saves `tasks.json` in that folder, and once a day copies it to `backups
 - **My Day** shows what you added to it today. It starts empty each day.
 - **Planned** shows every task with a due date.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
+- **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.
+- **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
 - **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one.
 - Click a task to see its steps, notes, due date, list and repeat.
 
