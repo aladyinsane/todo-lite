@@ -6,10 +6,10 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- OK to start step 3 of round 3 (reorder lists).
+- Drag a list in the pane (real mouse drag could not be automated). Then OK step 4 of round 3 (qa-peer, PR).
 ## In progress
 
-Round 3 (2026-12-12), branch `round3` in `C:\dev\todo-lite-wt\round3`. Lauren OK'd the steps and added a tab icon. Step 1 and the icon (76ecb2d) and step 2 done:
+Round 3 (2026-12-12), branch `round3` in `C:\dev\todo-lite-wt\round3`. Lauren OK'd the steps and added a tab icon. Step 1 and the icon (76ecb2d) step 2 (105f6d6) and step 3 done:
 1. Due today or overdue tasks show in My Day automatically (open tasks only). Worked out when shown; nothing is written to the file. Check: screenshot of My Day with one due-today and one overdue task you never added.
 2. Steps editable: click a step's text to edit it; Enter or clicking away saves, Esc cancels, emptying it keeps the old text. Check: you edit a step in the pane.
 3. Reorder lists: drag a list up or down in the sidebar; the order is saved. Check: you drag one in the pane.
