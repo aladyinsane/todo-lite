@@ -91,8 +91,8 @@
   #dTitle { flex: 1; border: 0; font-size: 16px; font-weight: 600; padding: 4px 0; }
   #dSteps { list-style: none; margin: 6px 0 0; padding: 0; }
   #dSteps li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
-  #dSteps li span { flex: 1; }
-  #dSteps li.done span { text-decoration: line-through; color: var(--muted); }
+  #dSteps li input { flex: 1; min-width: 0; border: 0; padding: 2px 0; }
+  #dSteps li.done input { text-decoration: line-through; color: var(--muted); }
   #dSteps .del { border: 0; background: none; color: var(--muted); }
   #addStep input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #addStep input::placeholder { color: var(--accent); }
@@ -1036,6 +1036,7 @@ function renderMain() {
   $("archiveBtn").textContent = `Archive tasks completed over ${ARCHIVE_DAYS} days ago, in all lists (${old.length})`;
 }
 
+let stepsFor = null;       // the task whose steps are shown in the detail pane
 function renderDetail() {
   const t = selectedId && taskById(selectedId);
   $("detail").hidden = !t;
@@ -1043,13 +1044,27 @@ function renderDetail() {
   $("dCheck").className = "check" + (t.done ? " on" : "");
   $("dCheck").textContent = t.done ? "✓" : "";
   if (document.activeElement !== $("dTitle")) $("dTitle").value = t.title;
-  $("dSteps").replaceChildren(...t.steps.map((s) => {
-    const c = el("button", { className: "check" + (s.done ? " on" : ""), textContent: s.done ? "✓" : "" });
-    c.onclick = () => { s.done = !s.done; save(); render(); };
-    const del = el("button", { className: "del", textContent: "✕", title: "Delete step" });
-    del.onclick = () => { t.steps = t.steps.filter((x) => x !== s); save(); render(); };
-    return el("li", { className: s.done ? "done" : "" }, c, el("span", { textContent: s.title }), del);
-  }));
+  // Steps are edited in place and saved as you type. While one is being edited, the list is left as is.
+  const editingStep = $("dSteps").contains(document.activeElement) && document.activeElement.tagName === "INPUT" && stepsFor === t.id;
+  if (!editingStep) {
+    stepsFor = t.id;
+    $("dSteps").replaceChildren(...t.steps.map((s) => {
+      const c = el("button", { className: "check" + (s.done ? " on" : ""), textContent: s.done ? "✓" : "" });
+      c.onclick = () => { s.done = !s.done; save(); render(); };
+      const del = el("button", { className: "del", textContent: "✕", title: "Delete step" });
+      del.onclick = () => { t.steps = t.steps.filter((x) => x !== s); save(); render(); };
+      const input = el("input", { value: s.title, ariaLabel: "Step" });
+      let orig = s.title;
+      input.onfocus = () => { orig = s.title; };
+      input.oninput = () => { const v = input.value.trim(); if (v && v !== s.title) { s.title = v; save(); renderMain(); } };
+      input.onchange = () => { if (!input.value.trim()) input.value = s.title; };
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") input.blur();
+        if (e.key === "Escape") { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; input.blur(); }
+      };
+      return el("li", { className: s.done ? "done" : "" }, c, input, del);
+    }));
+  }
   const autoDay = dueNow(t) && !t.done;
   $("dMyDay").disabled = autoDay;
   $("dMyDay").textContent = autoDay ? "☀ In My Day because it is due" : addedToday(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";

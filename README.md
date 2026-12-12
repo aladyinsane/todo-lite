@@ -23,7 +23,7 @@ Next time you open the page, click **Open** and allow access in Edge's prompt. I
 - **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.
 - **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
 - **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one.
-- Click a task to see its steps, notes, due date, list and repeat.
+- Click a task to see its steps, notes, due date, list and repeat. Click a step to edit it (Esc cancels).
 
 ## If something goes wrong
 
