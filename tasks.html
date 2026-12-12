@@ -813,6 +813,9 @@ async function checkForOutsideChanges() {
 window.addEventListener("focus", checkForOutsideChanges);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForOutsideChanges(); });
 setInterval(() => { if (!document.hidden) checkForOutsideChanges(); }, 30000);
+// Past midnight, redraw so My Day and overdue dates move to the new day.
+let shownDay = today();
+setInterval(() => { if (today() !== shownDay) { shownDay = today(); if (dir && $("gate").hidden) render(); } }, 60000);
 window.addEventListener("beforeunload", (e) => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
 
 async function useFolder(handle) {
@@ -988,7 +991,7 @@ function renderNav() {
     b.ondragover = (e) => {
       if (!dragListId || dragListId === l.id) return;
       e.preventDefault();
-      const after = e.offsetY > b.offsetHeight / 2;
+      const after = e.clientY - b.getBoundingClientRect().top > b.offsetHeight / 2;
       b.classList.toggle("dropAfter", after);
       b.classList.toggle("dropBefore", !after);
     };
@@ -1101,7 +1104,8 @@ function renderDetail() {
       let orig = s.title;
       input.onfocus = () => { orig = s.title; };
       input.oninput = () => { const v = input.value.trim(); if (v && v !== s.title) { s.title = v; save(); renderMain(); } };
-      input.onchange = () => { if (!input.value.trim()) input.value = s.title; };
+      // Emptied (e.g. by holding Backspace, which saves each letter): put back the text from before the edit.
+      input.onchange = () => { if (!input.value.trim()) { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; } };
       input.onkeydown = (e) => {
         if (e.key === "Enter") input.blur();
         if (e.key === "Escape") { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; input.blur(); }
