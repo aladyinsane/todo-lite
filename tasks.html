@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tasks</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23000'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%235fd4c4'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
   :root {
     color-scheme: dark;
@@ -37,6 +38,8 @@
   .navItem { display: flex; justify-content: space-between; width: 100%; padding: 7px 12px; border: 0; border-radius: 6px; background: none; text-align: left; color: var(--text); }
   .navItem:hover { background: var(--hover); }
   .navItem.active { background: var(--hover); font-weight: 600; }
+  #listNav .navItem.dropBefore { box-shadow: inset 0 2px 0 var(--accent); }
+  #listNav .navItem.dropAfter { box-shadow: inset 0 -2px 0 var(--accent); }
   .navItem .count { color: var(--muted); font-weight: 400; }
   #sidebar hr { border: 0; border-top: 1px solid var(--line); margin: 0 16px; }
   #newList { padding: 8px 20px; }
@@ -83,20 +86,24 @@
   .navHead { padding: 10px 20px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
   /* Detail pane */
-  #detail { width: 340px; background: var(--side); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  #resizer { flex: none; width: 6px; margin-right: -6px; position: relative; z-index: 1; cursor: col-resize; }
+  #resizer:hover, #resizer.dragging { background: var(--accent); opacity: .5; }
+  #resizer[hidden] { display: none; }
+  #detail { flex: none; width: var(--detailWidth, 340px); background: var(--side); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
   #detail[hidden] { display: none; }
   .card { background: var(--card); border-radius: 6px; padding: 10px 12px; }
   .row { display: flex; align-items: center; gap: 10px; }
   #dTitle { flex: 1; border: 0; font-size: 16px; font-weight: 600; padding: 4px 0; }
   #dSteps { list-style: none; margin: 6px 0 0; padding: 0; }
   #dSteps li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
-  #dSteps li span { flex: 1; }
-  #dSteps li.done span { text-decoration: line-through; color: var(--muted); }
+  #dSteps li input { flex: 1; min-width: 0; border: 0; padding: 2px 0; }
+  #dSteps li.done input { text-decoration: line-through; color: var(--muted); }
   #dSteps .del { border: 0; background: none; color: var(--muted); }
   #addStep input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #addStep input::placeholder { color: var(--accent); }
   #detail label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
   #dNotes { width: 100%; min-height: 120px; border: 0; resize: vertical; }
+  #detail .wide:disabled { cursor: default; color: var(--muted); }
   #detail .wide { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); text-align: left; }
   #detail input[type=date], #detail input[type=number], #detail select { border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--card); }
   #detail select option { background: var(--card); }
@@ -149,6 +156,7 @@
     <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><button class="linkBtn" id="archiveBtn" hidden></button><ul class="tasks" id="doneTasks"></ul></details>
   </main>
 
+  <div id="resizer" hidden title="Drag to resize (double-click to reset)"></div>
   <section id="detail" hidden>
     <div class="card">
       <div class="row">
@@ -809,6 +817,43 @@ async function checkForOutsideChanges() {
 window.addEventListener("focus", checkForOutsideChanges);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForOutsideChanges(); });
 setInterval(() => { if (!document.hidden) checkForOutsideChanges(); }, 30000);
+// The detail pane can be dragged wider or narrower by its left edge; the width is remembered in this browser.
+const DETAIL_MIN = 300;
+function setDetailWidth(w) {
+  const max = Math.max(DETAIL_MIN, window.innerWidth - 240 - 360); // leave room for the sidebar and the task list
+  w = Math.round(Math.min(Math.max(w, DETAIL_MIN), max));
+  document.documentElement.style.setProperty("--detailWidth", w + "px");
+  return w;
+}
+// Shows the chosen width (or the default), fitted to the window. Re-run when the window is resized,
+// so a smaller window never pushes the pane off screen; the chosen width comes back when it grows again.
+function applyDetailWidth() {
+  setDetailWidth(Number(localStorage.getItem("todo-lite-detailWidth")) || 340);
+}
+{
+  applyDetailWidth();
+  window.addEventListener("resize", applyDetailWidth);
+  const r = $("resizer");
+  r.onpointerdown = (e) => {
+    e.preventDefault();
+    r.setPointerCapture(e.pointerId);
+    r.classList.add("dragging");
+    const startX = e.clientX, startW = $("detail").offsetWidth;
+    let moved = false;
+    r.onpointermove = (m) => { moved = true; setDetailWidth(startW + (startX - m.clientX)); };
+    r.onpointerup = () => {
+      r.onpointermove = r.onpointerup = null;
+      r.classList.remove("dragging");
+      const w = $("detail").offsetWidth;
+      if (moved && w > 0) localStorage.setItem("todo-lite-detailWidth", w); // not a plain click, nor a pane closed mid-drag
+    };
+  };
+  r.ondblclick = () => { localStorage.removeItem("todo-lite-detailWidth"); applyDetailWidth(); };
+}
+
+// Past midnight, redraw so My Day and overdue dates move to the new day.
+let shownDay = today();
+setInterval(() => { if (today() !== shownDay) { shownDay = today(); if (dir && $("gate").hidden) render(); } }, 60000);
 window.addEventListener("beforeunload", (e) => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
 
 async function useFolder(handle) {
@@ -884,7 +929,11 @@ let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
 const taskById = (id) => data.tasks.find((t) => t.id === id);
-const inMyDay = (t) => t.myDay === today();
+// My Day: tasks added to it today, plus open tasks due today or overdue (worked out, not saved),
+// plus those due tasks once completed today, so they show under Completed.
+const dueNow = (t) => !!t.due && t.due <= today();
+const addedToday = (t) => t.myDay === today();
+const inMyDay = (t) => addedToday(t) || (dueNow(t) && (!t.done || (t.completedAt && dateStr(new Date(t.completedAt)) === today())));
 
 // A tag is # followed by letters (any language), digits, _ or -, at the start or after a space. Matching ignores case.
 const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
@@ -951,14 +1000,56 @@ function navItem(label, count, active, onclick) {
     el("span", { textContent: label }), el("span", { className: "count", textContent: count || "" }));
 }
 
+let dragListId = null;     // the list being dragged in the sidebar
+// Moves list `id` to just before (or after) list `targetId`, and saves the new order.
+function moveList(id, targetId, after) {
+  if (readOnly) return;
+  const from = data.lists.findIndex((l) => l.id === id);
+  if (from < 0) return;
+  const [moved] = data.lists.splice(from, 1);
+  let to = data.lists.findIndex((l) => l.id === targetId);
+  if (to < 0) { data.lists.splice(from, 0, moved); return; }
+  data.lists.splice(after ? to + 1 : to, 0, moved);
+  save(); render();
+}
+
 function renderNav() {
   const open = data.tasks.filter((t) => !t.done);
   $("smartNav").replaceChildren(
     navItem("My Day", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
     navItem("Planned", open.filter((t) => t.due).length, view.type === "planned", () => go({ type: "planned" })),
   );
-  $("listNav").replaceChildren(...data.lists.map((l) =>
-    navItem(l.name, open.filter((t) => t.listId === l.id).length, view.type === "list" && view.id === l.id, () => go({ type: "list", id: l.id }))));
+  $("listNav").replaceChildren(...data.lists.map((l) => {
+    const b = navItem(l.name, open.filter((t) => t.listId === l.id).length, view.type === "list" && view.id === l.id, () => go({ type: "list", id: l.id }));
+    // Drag a list up or down to reorder; Alt+Up / Alt+Down does the same from the keyboard.
+    b.draggable = true;
+    b.title = "Drag to reorder (or Alt+Up / Alt+Down)";
+    b.ondragstart = (e) => { dragListId = l.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l.name); };
+    b.ondragend = () => { dragListId = null; document.querySelectorAll(".dropBefore,.dropAfter").forEach((x) => x.classList.remove("dropBefore", "dropAfter")); };
+    b.ondragover = (e) => {
+      if (!dragListId || dragListId === l.id) return;
+      e.preventDefault();
+      const after = e.clientY - b.getBoundingClientRect().top > b.offsetHeight / 2;
+      b.classList.toggle("dropAfter", after);
+      b.classList.toggle("dropBefore", !after);
+    };
+    b.ondragleave = () => b.classList.remove("dropBefore", "dropAfter");
+    b.ondrop = (e) => {
+      e.preventDefault();
+      const after = b.classList.contains("dropAfter");
+      b.classList.remove("dropBefore", "dropAfter");
+      if (dragListId && dragListId !== l.id) moveList(dragListId, l.id, after);
+    };
+    b.onkeydown = (e) => {
+      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      const i = data.lists.findIndex((x) => x.id === l.id), j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if (j < 0 || j >= data.lists.length) return;
+      moveList(l.id, data.lists[j].id, e.key === "ArrowDown");
+      $("listNav").children[j]?.focus();
+    };
+    return b;
+  }));
   const counts = new Map();
   for (const t of open) for (const tag of new Set(tagsOf(t.title))) counts.set(tag, (counts.get(tag) || 0) + 1);
   const tags = [...counts.keys()].sort();
@@ -990,7 +1081,7 @@ function taskRow(t, showList = view.type !== "list") {
   check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
   const meta = el("div", { className: "meta" });
   if (showList) meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
-  if (inMyDay(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
+  if (addedToday(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
   if (t.recurrence && !t.done) meta.append(el("span", { textContent: "\u{1F501} " + Recur.describe(t.recurrence), title: "Repeats" }));
@@ -1030,21 +1121,39 @@ function renderMain() {
   $("archiveBtn").textContent = `Archive tasks completed over ${ARCHIVE_DAYS} days ago, in all lists (${old.length})`;
 }
 
+let stepsFor = null;       // the task whose steps are shown in the detail pane
 function renderDetail() {
   const t = selectedId && taskById(selectedId);
-  $("detail").hidden = !t;
+  $("detail").hidden = $("resizer").hidden = !t;
   if (!t) return;
   $("dCheck").className = "check" + (t.done ? " on" : "");
   $("dCheck").textContent = t.done ? "✓" : "";
   if (document.activeElement !== $("dTitle")) $("dTitle").value = t.title;
-  $("dSteps").replaceChildren(...t.steps.map((s) => {
-    const c = el("button", { className: "check" + (s.done ? " on" : ""), textContent: s.done ? "✓" : "" });
-    c.onclick = () => { s.done = !s.done; save(); render(); };
-    const del = el("button", { className: "del", textContent: "✕", title: "Delete step" });
-    del.onclick = () => { t.steps = t.steps.filter((x) => x !== s); save(); render(); };
-    return el("li", { className: s.done ? "done" : "" }, c, el("span", { textContent: s.title }), del);
-  }));
-  $("dMyDay").textContent = inMyDay(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
+  // Steps are edited in place and saved as you type. While one is being edited, the list is left as is.
+  const editingStep = $("dSteps").contains(document.activeElement) && document.activeElement.tagName === "INPUT" && stepsFor === t.id;
+  if (!editingStep) {
+    stepsFor = t.id;
+    $("dSteps").replaceChildren(...t.steps.map((s) => {
+      const c = el("button", { className: "check" + (s.done ? " on" : ""), textContent: s.done ? "✓" : "" });
+      c.onclick = () => { s.done = !s.done; save(); render(); };
+      const del = el("button", { className: "del", textContent: "✕", title: "Delete step" });
+      del.onclick = () => { t.steps = t.steps.filter((x) => x !== s); save(); render(); };
+      const input = el("input", { value: s.title, ariaLabel: "Step" });
+      let orig = s.title;
+      input.onfocus = () => { orig = s.title; };
+      input.oninput = () => { const v = input.value.trim(); if (v && v !== s.title) { s.title = v; save(); renderMain(); } };
+      // Emptied (e.g. by holding Backspace, which saves each letter): put back the text from before the edit.
+      input.onchange = () => { if (!input.value.trim()) { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; } };
+      input.onkeydown = (e) => {
+        if (e.key === "Enter") input.blur();
+        if (e.key === "Escape") { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; input.blur(); }
+      };
+      return el("li", { className: s.done ? "done" : "" }, c, input, del);
+    }));
+  }
+  const autoDay = dueNow(t) && !t.done;
+  $("dMyDay").disabled = autoDay;
+  $("dMyDay").textContent = autoDay ? "☀ In My Day because it is due" : addedToday(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
   $("dDue").value = t.due || "";
   $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
   $("rEdit").textContent = t.recurrence ? "Edit" : "Set";
@@ -1139,7 +1248,7 @@ $("addStep").onsubmit = (e) => {
   if (title) { sel().steps.push({ id: newId(), title, done: false }); save(); render(); }
   input.value = "";
 };
-$("dMyDay").onclick = () => update(sel(), { myDay: inMyDay(sel()) ? null : today() });
+$("dMyDay").onclick = () => update(sel(), { myDay: addedToday(sel()) ? null : today() });
 $("dDue").onchange = () => update(sel(), { due: $("dDue").value || null });
 $("dDueClear").onclick = () => update(sel(), { due: null });
 $("dList").onchange = () => update(sel(), { listId: $("dList").value });
