@@ -6,8 +6,14 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- At work: move tasks.json and backups to a local folder, copy the new tasks.html over, Choose a different folder, then Choose backup folder (OneDrive). Check whether Open asks for both folders in one click.
+- OK the 4 steps of round 3 under In progress (2026-12-12).
 ## In progress
+
+Round 3 (2026-12-12), branch `round3` in `C:\dev\todo-lite-wt\round3`:
+1. Due today or overdue tasks show in My Day automatically (open tasks only). Worked out when shown; nothing is written to the file. Check: screenshot of My Day with one due-today and one overdue task you never added.
+2. Steps editable: click a step's text to edit it; Enter or clicking away saves, Esc cancels, emptying it keeps the old text. Check: you edit a step in the pane.
+3. Reorder lists: drag a list up or down in the sidebar; the order is saved. Check: you drag one in the pane.
+4. Check and merge: README, a fresh qa-peer, then a PR. Check: the qa-peer result and the PR link; you say merge.
 
 
 ## Ready
@@ -18,6 +24,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-12: Moved to a local folder at work with a OneDrive backup folder (Lauren: "smooth enough").
 - 2026-12-12: PR #3 merged (15091a4, Lauren: "yes please merge"): tasks.json in a local folder, daily backup to a chosen (OneDrive) folder, 3 days kept, written in the background. Branch and worktree deleted.
 - 2026-12-12: PR #2 merged (33641c6, Lauren: "go ahead and merge it"): timestamp-only changes no longer show Load/Keep. Branch and worktree deleted.
 - 2026-12-11: In use at work (Lauren: "it's working well").
