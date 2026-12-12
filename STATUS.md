@@ -6,7 +6,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Try one list drag in the pane (localhost:8769/tasks.html?test), then merge PR #3's successor, round 3: https://github.com/aladyinsane/todo-lite/pull/4
+- Try one list drag in the pane (localhost:8769/tasks.html?test), then merge round 3 (PR #4): https://github.com/aladyinsane/todo-lite/pull/4
 ## In progress
 
 Round 3 (2026-12-12), branch `round3` in `C:\dev\todo-lite-wt\round3`. Lauren OK'd the steps and added a tab icon. Step 1 and the icon (76ecb2d) step 2 (105f6d6), step 3 (6f3e282) done; step 4: qa-peer passed, fixes in, PR #4 open:
