@@ -86,7 +86,10 @@
   .navHead { padding: 10px 20px 2px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
   /* Detail pane */
-  #detail { width: 340px; background: var(--side); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+  #resizer { flex: none; width: 6px; margin-right: -6px; position: relative; z-index: 1; cursor: col-resize; }
+  #resizer:hover, #resizer.dragging { background: var(--accent); opacity: .5; }
+  #resizer[hidden] { display: none; }
+  #detail { flex: none; width: var(--detailWidth, 340px); background: var(--side); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
   #detail[hidden] { display: none; }
   .card { background: var(--card); border-radius: 6px; padding: 10px 12px; }
   .row { display: flex; align-items: center; gap: 10px; }
@@ -153,6 +156,7 @@
     <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><button class="linkBtn" id="archiveBtn" hidden></button><ul class="tasks" id="doneTasks"></ul></details>
   </main>
 
+  <div id="resizer" hidden title="Drag to resize (double-click to reset)"></div>
   <section id="detail" hidden>
     <div class="card">
       <div class="row">
@@ -813,6 +817,33 @@ async function checkForOutsideChanges() {
 window.addEventListener("focus", checkForOutsideChanges);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForOutsideChanges(); });
 setInterval(() => { if (!document.hidden) checkForOutsideChanges(); }, 30000);
+// The detail pane can be dragged wider or narrower by its left edge; the width is remembered in this browser.
+const DETAIL_MIN = 300;
+function setDetailWidth(w) {
+  const max = Math.max(DETAIL_MIN, window.innerWidth - 240 - 360); // leave room for the sidebar and the task list
+  w = Math.round(Math.min(Math.max(w, DETAIL_MIN), max));
+  document.documentElement.style.setProperty("--detailWidth", w + "px");
+  return w;
+}
+{
+  const saved = Number(localStorage.getItem("todo-lite-detailWidth"));
+  if (saved) setDetailWidth(saved);
+  const r = $("resizer");
+  r.onpointerdown = (e) => {
+    e.preventDefault();
+    r.setPointerCapture(e.pointerId);
+    r.classList.add("dragging");
+    const startX = e.clientX, startW = $("detail").offsetWidth;
+    r.onpointermove = (m) => setDetailWidth(startW + (startX - m.clientX));
+    r.onpointerup = () => {
+      r.onpointermove = r.onpointerup = null;
+      r.classList.remove("dragging");
+      localStorage.setItem("todo-lite-detailWidth", $("detail").offsetWidth);
+    };
+  };
+  r.ondblclick = () => { localStorage.removeItem("todo-lite-detailWidth"); document.documentElement.style.removeProperty("--detailWidth"); };
+}
+
 // Past midnight, redraw so My Day and overdue dates move to the new day.
 let shownDay = today();
 setInterval(() => { if (today() !== shownDay) { shownDay = today(); if (dir && $("gate").hidden) render(); } }, 60000);
@@ -1086,7 +1117,7 @@ function renderMain() {
 let stepsFor = null;       // the task whose steps are shown in the detail pane
 function renderDetail() {
   const t = selectedId && taskById(selectedId);
-  $("detail").hidden = !t;
+  $("detail").hidden = $("resizer").hidden = !t;
   if (!t) return;
   $("dCheck").className = "check" + (t.done ? " on" : "");
   $("dCheck").textContent = t.done ? "✓" : "";
