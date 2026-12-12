@@ -4,12 +4,15 @@ A simple Microsoft To Do lookalike: one HTML file, no install, tasks saved to a 
 
 ## Setup
 
-1. Copy `tasks.html` to a folder, for example `OneDrive\Tasks`.
+1. Copy `tasks.html` to a local folder (not OneDrive, which causes sync conflicts), for example `C:\Users\<you>\Tasks`.
 2. Open it in Microsoft Edge (or Chrome). Bookmark it.
 3. Click **Choose folder** and pick the folder where your tasks should live. Allow Edge to view and edit files there.
-4. The first time, click **Start a new task list**. (The page never creates `tasks.json` without asking, in case OneDrive is still bringing it down.)
+4. The first time, click **Start a new task list**. (The page never creates `tasks.json` without asking.)
+5. At the bottom of the sidebar, click **Choose backup folder** and pick a folder in OneDrive, so a copy is off the laptop.
 
-The page saves `tasks.json` in that folder, and once a day copies it to `backups\tasks-YYYY-MM-DD.json`, keeping the last 14 days. Next time you open the page, click **Open** and then allow access in Edge's prompt.
+The page saves `tasks.json` in that folder. Once a day it copies it to `tasks-YYYY-MM-DD.json` in the backup folder, keeping the last 3 days. Until a backup folder is chosen, or on a day Edge has not allowed it yet, the copy goes to a `backups` folder next to `tasks.json`.
+
+Next time you open the page, click **Open** and allow access in Edge's prompt. If the sidebar says the backup folder needs your OK, click **Allow**.
 
 ## Use
 
@@ -24,7 +27,7 @@ The page saves `tasks.json` in that folder, and once a day copies it to `backups
 
 ## If something goes wrong
 
-- If `tasks.json` is empty or cannot be read, the page stops and does not change it. Restore the latest copy from `backups` (rename it to `tasks.json`), then click **Try again**.
+- If `tasks.json` is empty or cannot be read, the page stops and does not change it. Restore the latest copy from your backup folder or the local `backups` folder (rename it to `tasks.json`), then click **Try again**.
 - If OneDrive or another window changes `tasks.json`, the page reloads it (on focus, and every 30 seconds).
 - If the file changed while you had unsaved edits, the page stops and asks which version to keep. Your version is also saved as `tasks-conflict-<time>.json`.
 

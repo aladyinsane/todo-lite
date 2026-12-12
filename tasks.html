@@ -44,6 +44,9 @@
   #newList input::placeholder { color: var(--accent); }
   #fileStatus { margin-top: auto; padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
   #fileStatus.error { color: var(--danger); }
+  #backupLine { padding: 0 20px 10px; font-size: 12px; color: var(--muted); }
+  #backupLine.error { color: var(--danger); }
+  #backupLine .linkBtn { font-size: 12px; padding: 0 4px; color: var(--accent); }
 
   /* Main */
   #main { flex: 1; overflow-y: auto; padding: 28px 40px; }
@@ -130,6 +133,7 @@
     <hr>
     <nav id="tagNav"></nav>
     <div id="fileStatus"></div>
+    <div id="backupLine"><span id="backupText"></span> <button class="linkBtn" id="backupBtn"></button></div>
   </aside>
 
   <main id="main">
@@ -372,7 +376,7 @@ let retryTimer = null;
 let editSeq = 0;           // goes up on every edit; a reload that started before an edit is thrown away
 let writeChain = Promise.resolve(); // writes run one after another, never overlapping
 
-function idb(op, value) {
+function idb(op, value, key = "dir") {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open("todo-lite", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("kv");
@@ -380,7 +384,7 @@ function idb(op, value) {
     req.onsuccess = () => {
       const tx = req.result.transaction("kv", op === "get" ? "readonly" : "readwrite");
       const store = tx.objectStore("kv");
-      const r = op === "get" ? store.get("dir") : store.put(value, "dir");
+      const r = op === "get" ? store.get(key) : store.put(value, key);
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(r.error);
     };
@@ -599,33 +603,69 @@ async function archiveOld() {
   setStatus(`Archived ${ids.size} task(s)`);
 }
 
-// Once a day, copy tasks.json as it is on disk to backups/tasks-YYYY-MM-DD.json
-// (only if that day's copy does not exist, and only a non-empty file).
+// ---------- backups ----------
+// Once a day, copy tasks.json as it is on disk to tasks-YYYY-MM-DD.json in the backup folder
+// (only if that day's copy does not exist, and only a non-empty file). The backup folder is the one
+// chosen with "Choose backup folder" (e.g. in OneDrive, so a copy is off the laptop), or, if none is
+// chosen or Edge has not allowed it today, a "backups" folder next to tasks.json.
+// Each keeps the last BACKUP_DAYS days.
+const BACKUP_DAYS = 3;
+let backupDir = null;      // the chosen backup folder, if any
+
+async function backupAllowed() {
+  try { return !!backupDir && (await backupDir.queryPermission({ mode: "readwrite" })) === "granted"; } catch { return false; }
+}
+
+let backedUpOn = null;     // the day a backup was made (or found), so later saves skip it
+let backupBusy = false;
+let backupError = "";      // shown in the sidebar when the chosen backup folder failed
+
+// Called before each save. The first time each day it captures tasks.json as it is on disk (before the
+// day's first save) and copies it in the background, so a slow backup folder never holds up a save.
 async function dailyBackup() {
-  if (TEST_MODE) return;
-  try {
-    const bdir = await dir.getDirectoryHandle("backups", { create: true });
-    const name = `tasks-${today()}.json`;
-    try {
-      await bdir.getFileHandle(name);
-      return;
-    } catch (e) {
-      if (e.name !== "NotFoundError") throw e;
+  if (TEST_MODE || backupBusy || backedUpOn === today()) return;
+  let text;
+  try { text = await (await (await dir.getFileHandle(FILE)).getFile()).text(); } catch { return; }
+  if (!text.trim()) return;
+  backupBusy = true;
+  writeBackup(text).finally(() => { backupBusy = false; renderBackupLine(); });
+}
+
+async function writeBackup(text) {
+  const day = today();
+  const copyTo = async (bdir) => {
+    const name = `tasks-${day}.json`;
+    let have = false;
+    try { have = (await (await bdir.getFileHandle(name)).getFile()).size > 0; } catch (e) { if (e.name !== "NotFoundError") throw e; }
+    if (!have) {
+      const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
+      await w.write(text);
+      await w.close();
     }
-    let text;
-    try { text = await (await (await dir.getFileHandle(FILE)).getFile()).text(); } catch { return; }
-    if (!text.trim()) return;
-    const w = await (await bdir.getFileHandle(name, { create: true })).createWritable();
-    await w.write(text);
-    await w.close();
     await pruneBackups(bdir);
+  };
+  const local = async () => copyTo(await dir.getDirectoryHandle("backups", { create: true }));
+  try {
+    if (await backupAllowed()) {
+      try {
+        await copyTo(backupDir);
+        backupError = "";
+        // Old copies in the local backups folder are trimmed too, now that backups go elsewhere.
+        try { await pruneBackups(await dir.getDirectoryHandle("backups")); } catch { /* no local backups folder */ }
+      } catch (e) {
+        backupError = `Could not back up to "${backupDir.name}" (${e.message}). Today's copy is in the local backups folder.`;
+        await local();
+      }
+    } else {
+      await local();
+    }
+    backedUpOn = day;
   } catch (e) {
     console.warn("Backup failed", e);
   }
 }
 
 // Keep the last BACKUP_DAYS days of daily backups. Only files named tasks-YYYY-MM-DD.json are touched.
-const BACKUP_DAYS = 14;
 async function pruneBackups(bdir) {
   const keepFrom = Recur.addDays(today(), -(BACKUP_DAYS - 1));
   const old = [];
@@ -634,6 +674,52 @@ async function pruneBackups(bdir) {
     if (h.kind === "file" && m && m[1] < keepFrom) old.push(name);
   }
   for (const name of old) await bdir.removeEntry(name);
+}
+
+async function renderBackupLine() {
+  const line = $("backupLine"), text = $("backupText"), btn = $("backupBtn");
+  line.hidden = TEST_MODE || !dir;
+  line.className = backupError ? "error" : "";
+  if (line.hidden) return;
+  if (!backupDir) {
+    text.textContent = `Backups: in "${dir.name}\\backups".`;
+    btn.textContent = "Choose backup folder";
+    btn.onclick = chooseBackupFolder;
+  } else if (backupError) {
+    text.textContent = backupError;
+    btn.textContent = "Change";
+    btn.onclick = chooseBackupFolder;
+  } else if (await backupAllowed()) {
+    text.textContent = `Backups: in "${backupDir.name}".`;
+    btn.textContent = "Change";
+    btn.onclick = chooseBackupFolder;
+  } else {
+    text.textContent = `Backups: "${backupDir.name}" needs your OK today.`;
+    btn.textContent = "Allow";
+    btn.onclick = async () => {
+      try { await backupDir.requestPermission({ mode: "readwrite" }); } catch { /* declined */ }
+      if (await backupAllowed()) queueBackup();
+    };
+  }
+}
+
+async function chooseBackupFolder() {
+  try {
+    const h = await window.showDirectoryPicker({ id: "todo-lite-backups", mode: "readwrite" });
+    backupDir = h;
+    await idb("put", h, "backupDir");
+    queueBackup();
+  } catch (e) {
+    if (e.name !== "AbortError") setStatus("Could not use that backup folder: " + e.message, true);
+  }
+}
+
+// Make today's copy in the (newly chosen or allowed) backup folder, even if one went to the local folder.
+function queueBackup() {
+  backedUpOn = null;
+  backupError = "";
+  writeChain = writeChain.then(dailyBackup);
+  renderBackupLine();
 }
 
 function setStatus(msg, isError = false) {
@@ -727,7 +813,13 @@ window.addEventListener("beforeunload", (e) => { if (dirty || saving) { e.preven
 
 async function useFolder(handle) {
   dir = handle;
-  if (!TEST_MODE) await idb("put", handle);
+  backedUpOn = null;
+  backupError = "";
+  if (!TEST_MODE) {
+    await idb("put", handle);
+    try { backupDir = (await idb("get", undefined, "backupDir")) || null; } catch { backupDir = null; }
+  }
+  renderBackupLine();
   await openFile();
 }
 
@@ -773,13 +865,16 @@ async function start() {
     if ((await saved.queryPermission({ mode: "readwrite" })) === "granted") return useFolder(saved);
     gate(`Open your tasks folder "${saved.name}".`, [
       ["Open " + saved.name, async () => {
-        if ((await saved.requestPermission({ mode: "readwrite" })) === "granted") useFolder(saved);
+        if ((await saved.requestPermission({ mode: "readwrite" })) !== "granted") return;
+        // Ask for the backup folder in the same click, if there is one (Edge may or may not allow a second prompt).
+        try { const b = await idb("get", undefined, "backupDir"); if (b) await b.requestPermission({ mode: "readwrite" }); } catch { /* ask later */ }
+        useFolder(saved);
       }],
       ["Choose a different folder", pickFolder, true],
     ]);
     return;
   }
-  gate("Choose the folder for your tasks. The page saves tasks.json there, plus a daily copy in a backups folder.", [["Choose folder", pickFolder]]);
+  gate("Choose the folder for your tasks. A local folder (not OneDrive) avoids sync conflicts. The page saves tasks.json there, plus a daily copy in a backups folder.", [["Choose folder", pickFolder]]);
 }
 
 // ---------- state ----------
