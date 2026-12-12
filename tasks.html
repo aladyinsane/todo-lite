@@ -38,6 +38,8 @@
   .navItem { display: flex; justify-content: space-between; width: 100%; padding: 7px 12px; border: 0; border-radius: 6px; background: none; text-align: left; color: var(--text); }
   .navItem:hover { background: var(--hover); }
   .navItem.active { background: var(--hover); font-weight: 600; }
+  #listNav .navItem.dropBefore { box-shadow: inset 0 2px 0 var(--accent); }
+  #listNav .navItem.dropAfter { box-shadow: inset 0 -2px 0 var(--accent); }
   .navItem .count { color: var(--muted); font-weight: 400; }
   #sidebar hr { border: 0; border-top: 1px solid var(--line); margin: 0 16px; }
   #newList { padding: 8px 20px; }
@@ -957,14 +959,56 @@ function navItem(label, count, active, onclick) {
     el("span", { textContent: label }), el("span", { className: "count", textContent: count || "" }));
 }
 
+let dragListId = null;     // the list being dragged in the sidebar
+// Moves list `id` to just before (or after) list `targetId`, and saves the new order.
+function moveList(id, targetId, after) {
+  if (readOnly) return;
+  const from = data.lists.findIndex((l) => l.id === id);
+  if (from < 0) return;
+  const [moved] = data.lists.splice(from, 1);
+  let to = data.lists.findIndex((l) => l.id === targetId);
+  if (to < 0) { data.lists.splice(from, 0, moved); return; }
+  data.lists.splice(after ? to + 1 : to, 0, moved);
+  save(); render();
+}
+
 function renderNav() {
   const open = data.tasks.filter((t) => !t.done);
   $("smartNav").replaceChildren(
     navItem("My Day", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
     navItem("Planned", open.filter((t) => t.due).length, view.type === "planned", () => go({ type: "planned" })),
   );
-  $("listNav").replaceChildren(...data.lists.map((l) =>
-    navItem(l.name, open.filter((t) => t.listId === l.id).length, view.type === "list" && view.id === l.id, () => go({ type: "list", id: l.id }))));
+  $("listNav").replaceChildren(...data.lists.map((l) => {
+    const b = navItem(l.name, open.filter((t) => t.listId === l.id).length, view.type === "list" && view.id === l.id, () => go({ type: "list", id: l.id }));
+    // Drag a list up or down to reorder; Alt+Up / Alt+Down does the same from the keyboard.
+    b.draggable = true;
+    b.title = "Drag to reorder (or Alt+Up / Alt+Down)";
+    b.ondragstart = (e) => { dragListId = l.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l.name); };
+    b.ondragend = () => { dragListId = null; document.querySelectorAll(".dropBefore,.dropAfter").forEach((x) => x.classList.remove("dropBefore", "dropAfter")); };
+    b.ondragover = (e) => {
+      if (!dragListId || dragListId === l.id) return;
+      e.preventDefault();
+      const after = e.offsetY > b.offsetHeight / 2;
+      b.classList.toggle("dropAfter", after);
+      b.classList.toggle("dropBefore", !after);
+    };
+    b.ondragleave = () => b.classList.remove("dropBefore", "dropAfter");
+    b.ondrop = (e) => {
+      e.preventDefault();
+      const after = b.classList.contains("dropAfter");
+      b.classList.remove("dropBefore", "dropAfter");
+      if (dragListId && dragListId !== l.id) moveList(dragListId, l.id, after);
+    };
+    b.onkeydown = (e) => {
+      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      const i = data.lists.findIndex((x) => x.id === l.id), j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if (j < 0 || j >= data.lists.length) return;
+      moveList(l.id, data.lists[j].id, e.key === "ArrowDown");
+      $("listNav").children[j]?.focus();
+    };
+    return b;
+  }));
   const counts = new Map();
   for (const t of open) for (const tag of new Set(tagsOf(t.title))) counts.set(tag, (counts.get(tag) || 0) + 1);
   const tags = [...counts.keys()].sort();
