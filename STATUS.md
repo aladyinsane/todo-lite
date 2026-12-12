@@ -6,10 +6,9 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Merge PR #3 (local folder, backups to a chosen folder)? https://github.com/aladyinsane/todo-lite/pull/3 Then move tasks.json to a local folder and choose a OneDrive backup folder.
+- At work: move tasks.json and backups to a local folder, copy the new tasks.html over, Choose a different folder, then Choose backup folder (OneDrive). Check whether Open asks for both folders in one click.
 ## In progress
 
-- Backups to a chosen folder (2026-12-12): tasks.json moves to a local folder (Lauren: sync conflicts); the daily backup goes to a OneDrive folder she picks once, 3 days kept (Lauren chose B and 3). Branch `backup-folder`; qa-peer passed with 2 should-fix, both fixed and tested in the pane. PR #3 open.
 
 ## Ready
 
@@ -19,6 +18,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-12: PR #3 merged (15091a4, Lauren: "yes please merge"): tasks.json in a local folder, daily backup to a chosen (OneDrive) folder, 3 days kept, written in the background. Branch and worktree deleted.
 - 2026-12-12: PR #2 merged (33641c6, Lauren: "go ahead and merge it"): timestamp-only changes no longer show Load/Keep. Branch and worktree deleted.
 - 2026-12-11: In use at work (Lauren: "it's working well").
 - 2026-12-11: Round 2 merged (PR #1, dcdfc87, Lauren: "Yes please merge"): archive button, backups kept 14 days, search, `docs/copilot-prompts.md`. qa-peer passed with one fix (a1ea651). Branch and worktree deleted.
