@@ -825,23 +825,30 @@ function setDetailWidth(w) {
   document.documentElement.style.setProperty("--detailWidth", w + "px");
   return w;
 }
+// Shows the chosen width (or the default), fitted to the window. Re-run when the window is resized,
+// so a smaller window never pushes the pane off screen; the chosen width comes back when it grows again.
+function applyDetailWidth() {
+  setDetailWidth(Number(localStorage.getItem("todo-lite-detailWidth")) || 340);
+}
 {
-  const saved = Number(localStorage.getItem("todo-lite-detailWidth"));
-  if (saved) setDetailWidth(saved);
+  applyDetailWidth();
+  window.addEventListener("resize", applyDetailWidth);
   const r = $("resizer");
   r.onpointerdown = (e) => {
     e.preventDefault();
     r.setPointerCapture(e.pointerId);
     r.classList.add("dragging");
     const startX = e.clientX, startW = $("detail").offsetWidth;
-    r.onpointermove = (m) => setDetailWidth(startW + (startX - m.clientX));
+    let moved = false;
+    r.onpointermove = (m) => { moved = true; setDetailWidth(startW + (startX - m.clientX)); };
     r.onpointerup = () => {
       r.onpointermove = r.onpointerup = null;
       r.classList.remove("dragging");
-      localStorage.setItem("todo-lite-detailWidth", $("detail").offsetWidth);
+      const w = $("detail").offsetWidth;
+      if (moved && w > 0) localStorage.setItem("todo-lite-detailWidth", w); // not a plain click, nor a pane closed mid-drag
     };
   };
-  r.ondblclick = () => { localStorage.removeItem("todo-lite-detailWidth"); document.documentElement.style.removeProperty("--detailWidth"); };
+  r.ondblclick = () => { localStorage.removeItem("todo-lite-detailWidth"); applyDetailWidth(); };
 }
 
 // Past midnight, redraw so My Day and overdue dates move to the new day.
