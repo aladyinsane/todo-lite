@@ -17,7 +17,7 @@ Next time you open the page, click **Open** and allow access in Edge's prompt. I
 ## Use
 
 - **Lists** are in the sidebar. Add one with **+ New list**. Drag a list to reorder (or select it and press Alt+Up or Alt+Down). Tasks added in My Day, Planned or a tag view go to the top list.
-- **My Day** shows what you added to it today, plus open tasks due today or overdue. Added tasks drop off the next day; due ones stay until done or rescheduled.
+- **My Day** shows what you added to it today, plus open tasks due today or overdue. You can remove any of them; My Day starts fresh each day, so overdue tasks come back the next morning.
 - **Planned** shows every task with a due date.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
 - **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.

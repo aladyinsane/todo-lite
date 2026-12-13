@@ -103,7 +103,6 @@
   #addStep input::placeholder { color: var(--accent); }
   #detail label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
   #dNotes { width: 100%; min-height: 120px; border: 0; resize: vertical; }
-  #detail .wide:disabled { cursor: default; color: var(--muted); }
   #detail .wide { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); text-align: left; }
   #detail input[type=date], #detail input[type=number], #detail select { border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--card); }
   #detail select option { background: var(--card); }
@@ -933,7 +932,9 @@ const taskById = (id) => data.tasks.find((t) => t.id === id);
 // plus those due tasks once completed today, so they show under Completed.
 const dueNow = (t) => !!t.due && t.due <= today();
 const addedToday = (t) => t.myDay === today();
-const inMyDay = (t) => addedToday(t) || (dueNow(t) && (!t.done || (t.completedAt && dateStr(new Date(t.completedAt)) === today())));
+// A due task is in My Day by default; removing it sets myDayOff to today, so it is off for today only.
+const dueInDay = (t) => dueNow(t) && t.myDayOff !== today();
+const inMyDay = (t) => addedToday(t) || (dueInDay(t) && (!t.done || (t.completedAt && dateStr(new Date(t.completedAt)) === today())));
 
 // A tag is # followed by letters (any language), digits, _ or -, at the start or after a space. Matching ignores case.
 const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
@@ -977,7 +978,7 @@ function toggleDone(t) {
     const due = Recur.next(r, t.due || today(), today());
     if (due) {
       const n = {
-        ...t, id: newId(), done: false, completedAt: null, due, myDay: null, nextId: undefined,
+        ...t, id: newId(), done: false, completedAt: null, due, myDay: null, myDayOff: null, nextId: undefined,
         steps: t.steps.map((s) => ({ ...s, id: newId(), done: false })),
         recurrence: { ...r, occurrence: (r.occurrence || 1) + 1 },
         createdAt: new Date().toISOString(),
@@ -1151,9 +1152,7 @@ function renderDetail() {
       return el("li", { className: s.done ? "done" : "" }, c, input, del);
     }));
   }
-  const autoDay = dueNow(t) && !t.done;
-  $("dMyDay").disabled = autoDay;
-  $("dMyDay").textContent = autoDay ? "☀ In My Day because it is due" : addedToday(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
+  $("dMyDay").textContent = inMyDay(t) ? (addedToday(t) ? "☀ Added to My Day (click to remove)" : "☀ In My Day because it is due (click to remove)") : "☀ Add to My Day";
   $("dDue").value = t.due || "";
   $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
   $("rEdit").textContent = t.recurrence ? "Edit" : "Set";
@@ -1248,7 +1247,11 @@ $("addStep").onsubmit = (e) => {
   if (title) { sel().steps.push({ id: newId(), title, done: false }); save(); render(); }
   input.value = "";
 };
-$("dMyDay").onclick = () => update(sel(), { myDay: addedToday(sel()) ? null : today() });
+$("dMyDay").onclick = () => {
+  const t = sel();
+  if (inMyDay(t)) update(t, { myDay: null, myDayOff: dueNow(t) ? today() : t.myDayOff ?? null }); // off for today
+  else update(t, { myDay: today(), myDayOff: null });
+};
 $("dDue").onchange = () => update(sel(), { due: $("dDue").value || null });
 $("dDueClear").onclick = () => update(sel(), { due: null });
 $("dList").onchange = () => update(sel(), { listId: $("dList").value });
