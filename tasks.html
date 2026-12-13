@@ -1252,8 +1252,8 @@ $("dMyDay").onclick = () => {
   if (inMyDay(t)) update(t, { myDay: null, myDayOff: dueNow(t) ? today() : t.myDayOff ?? null }); // off for today
   else update(t, { myDay: today(), myDayOff: null });
 };
-$("dDue").onchange = () => update(sel(), { due: $("dDue").value || null });
-$("dDueClear").onclick = () => update(sel(), { due: null });
+$("dDue").onchange = () => update(sel(), { due: $("dDue").value || null, myDayOff: null }); // a new due date undoes "off for today"
+$("dDueClear").onclick = () => update(sel(), { due: null, myDayOff: null });
 $("dList").onchange = () => update(sel(), { listId: $("dList").value });
 $("dNotes").oninput = () => { sel().notes = $("dNotes").value; save(); renderMain(); };
 $("dDelete").onclick = () => {
