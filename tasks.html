@@ -1152,7 +1152,7 @@ function renderDetail() {
       return el("li", { className: s.done ? "done" : "" }, c, input, del);
     }));
   }
-  $("dMyDay").textContent = inMyDay(t) ? (addedToday(t) ? "☀ Added to My Day (click to remove)" : "☀ In My Day because it is due (click to remove)") : "☀ Add to My Day";
+  $("dMyDay").textContent = inMyDay(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
   $("dDue").value = t.due || "";
   $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
   $("rEdit").textContent = t.recurrence ? "Edit" : "Set";
