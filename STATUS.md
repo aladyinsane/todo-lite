@@ -8,11 +8,9 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-## Ready
+- Fix the six qa-peer nits from rounds 2, 5 and 6 in one PR (v5), in a fresh session and worktree `C:\dev\todo-lite-wt\qa-nits`. Round 2: the archive year uses UTC (a task done late on 31 Dec can go to next year's file); leaving search with Esc keeps the detail pane on a task not in the view; prune failures log as "Backup failed". Round 5: the conflict gate says "unsaved edits" when the file appears just before "Start a new task list"; the status bar can be blank or stale while a gate shows. Round 6: a task whose list no longer exists is counted in the sidebar but not shown (only a hand edit causes it). Produces: the PR, tests passing, a fresh qa-peer pass. Check: in the PR's `tasks.html`, search, open a task from another list, press Esc: the detail pane closes; the sidebar says v5.
 
-- Fix three qa-peer nits from round 2. The archive year uses UTC (a task done late on 31 Dec can go to next year's file); leaving search with Esc keeps the detail pane on a task not in the view; prune failures log as "Backup failed".
-- Fix a qa-peer nit from round 6: a task whose list no longer exists is counted in the sidebar but not shown. Only a hand edit causes it.
-- Fix two qa-peer nits from round 5. The conflict gate says "unsaved edits" when the file appears just before "Start a new task list"; the status bar can be blank or stale while a gate shows.
+## Ready
 
 ## Done
 
