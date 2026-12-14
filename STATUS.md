@@ -8,8 +8,6 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-- Merge PR #5 (round 4, v4) on Lauren's OK; set the version date to the merge date first. Built on branch `round4` from her 2026-12-14 feedback (Lauren: "Yes, start round 4"): long titles wrap in the detail pane; drag a task onto a sidebar list to move it; "v4 · 2026-12-14" at the bottom of the sidebar. A fresh qa-peer passed all five boxes in headless Edge with two nits; nit 1 (a list drag didn't clear a stale task drag) is fixed in 393d442 and passed a second fresh qa-peer; nit 2 (a short mouse drag on a row no longer selects it) is left as is. Check: open `tasks.html?test`, paste a long title, drag a task to another list, look at the sidebar footer.
-
 ## Ready
 
 - Fix three qa-peer nits from round 2. The archive year uses UTC (a task done late on 31 Dec can go to next year's file); leaving search with Esc keeps the detail pane on a task not in the view; prune failures log as "Backup failed".
@@ -18,6 +16,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-14: Round 4 merged as v4 (PR #5, b3c8e9c, Lauren: "Yes go ahead"): long titles wrap in the detail pane, drag a task onto a sidebar list to move it, "v4 · 2026-12-14" at the bottom of the sidebar. Copy `tasks.html` to work to get it. qa-peer passed it; the nit 1 fix (393d442) passed a second qa-peer. Nit 2 left as is: a short mouse drag on a row no longer selects it. Branch and worktree deleted.
 - 2026-12-13: Round 3 merged (PR #4, 45a283b, Lauren: "looks good. please merge"): due and overdue tasks in My Day (removable for today), editable steps, list reorder, resizable detail pane, tab icon. qa-peer passed each part; the last label tweak (33a4b64) was not re-checked. Branch and worktree deleted.
 - 2026-12-12: Moved to a local folder at work with a OneDrive backup folder (Lauren: "smooth enough").
 - 2026-12-12: PR #3 merged (15091a4, Lauren: "yes please merge"): tasks.json in a local folder, daily backup to a chosen (OneDrive) folder, 3 days kept, written in the background. Branch and worktree deleted.
