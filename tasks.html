@@ -27,7 +27,8 @@
   input:focus, textarea:focus, select:focus { outline: none; }
   :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
   ::placeholder { color: var(--muted); }
-  #app { display: flex; height: 100vh; }
+  body { display: flex; flex-direction: column; height: 100vh; }
+  #app { display: flex; flex: 1; min-height: 0; } /* fills what the test banner leaves */
 
   /* Sidebar */
   #sidebar { width: 240px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
@@ -40,6 +41,7 @@
   .navItem.active { background: var(--hover); font-weight: 600; }
   #listNav .navItem.dropBefore { box-shadow: inset 0 2px 0 var(--accent); }
   #listNav .navItem.dropAfter { box-shadow: inset 0 -2px 0 var(--accent); }
+  #listNav .navItem.dropInto { box-shadow: inset 0 0 0 1px var(--accent); background: var(--accentBg); }
   .navItem .count { color: var(--muted); font-weight: 400; }
   #sidebar hr { border: 0; border-top: 1px solid var(--line); margin: 0 16px; }
   #newList { padding: 8px 20px; }
@@ -49,6 +51,7 @@
   #fileStatus.error { color: var(--danger); }
   #backupLine { padding: 0 20px 10px; font-size: 12px; color: var(--muted); }
   #backupLine.error { color: var(--danger); }
+  #version { padding: 0 20px 10px; font-size: 11px; color: var(--muted); opacity: .7; }
   #backupLine .linkBtn { font-size: 12px; padding: 0 4px; color: var(--accent); }
 
   /* Main */
@@ -93,7 +96,10 @@
   #detail[hidden] { display: none; }
   .card { background: var(--card); border-radius: 6px; padding: 10px 12px; }
   .row { display: flex; align-items: center; gap: 10px; }
-  #dTitle { flex: 1; border: 0; font-size: 16px; font-weight: 600; padding: 4px 0; }
+  #detail .card > .row:first-child { align-items: flex-start; }
+  #detail .card > .row:first-child .check { margin-top: 7px; }
+  /* The title wraps onto as many lines as it needs. */
+  #dTitle { flex: 1; min-width: 0; border: 0; font-size: 16px; font-weight: 600; padding: 4px 0; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
   #dSteps { list-style: none; margin: 6px 0 0; padding: 0; }
   #dSteps li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
   #dSteps li input { flex: 1; min-width: 0; border: 0; padding: 2px 0; }
@@ -140,6 +146,7 @@
     <nav id="tagNav"></nav>
     <div id="fileStatus"></div>
     <div id="backupLine"><span id="backupText"></span> <button class="linkBtn" id="backupBtn"></button></div>
+    <div id="version"></div>
   </aside>
 
   <main id="main">
@@ -160,7 +167,7 @@
     <div class="card">
       <div class="row">
         <button class="check" id="dCheck" aria-label="Complete"></button>
-        <input id="dTitle" aria-label="Title">
+        <textarea id="dTitle" rows="1" aria-label="Title"></textarea>
         <button class="linkBtn" id="dClose" aria-label="Close">&#10005;</button>
       </div>
       <ul id="dSteps"></ul>
@@ -223,6 +230,8 @@
 "use strict";
 
 // ---------- helpers ----------
+// Bump with each merged round, so the copy at work can be told apart from the latest.
+const VERSION = "v4 · 2026-12-14";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -1002,6 +1011,8 @@ function navItem(label, count, active, onclick) {
 }
 
 let dragListId = null;     // the list being dragged in the sidebar
+let dragTaskId = null;     // the task being dragged onto a list in the sidebar
+const clearDropMarks = () => document.querySelectorAll(".dropBefore,.dropAfter,.dropInto").forEach((x) => x.classList.remove("dropBefore", "dropAfter", "dropInto"));
 // Moves list `id` to just before (or after) list `targetId`, and saves the new order.
 function moveList(id, targetId, after) {
   if (readOnly) return;
@@ -1026,17 +1037,31 @@ function renderNav() {
     b.draggable = true;
     b.title = "Drag to reorder (or Alt+Up / Alt+Down)";
     b.ondragstart = (e) => { dragListId = l.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l.name); };
-    b.ondragend = () => { dragListId = null; document.querySelectorAll(".dropBefore,.dropAfter").forEach((x) => x.classList.remove("dropBefore", "dropAfter")); };
+    b.ondragend = () => { dragListId = null; clearDropMarks(); };
     b.ondragover = (e) => {
+      // A task dragged here moves to this list (one already in it shows no drop mark).
+      if (dragTaskId) {
+        if (taskById(dragTaskId)?.listId === l.id) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        b.classList.add("dropInto");
+        return;
+      }
       if (!dragListId || dragListId === l.id) return;
       e.preventDefault();
       const after = e.clientY - b.getBoundingClientRect().top > b.offsetHeight / 2;
       b.classList.toggle("dropAfter", after);
       b.classList.toggle("dropBefore", !after);
     };
-    b.ondragleave = () => b.classList.remove("dropBefore", "dropAfter");
+    b.ondragleave = () => b.classList.remove("dropBefore", "dropAfter", "dropInto");
     b.ondrop = (e) => {
       e.preventDefault();
+      if (dragTaskId) {
+        const t = taskById(dragTaskId);
+        dragTaskId = null; clearDropMarks();
+        if (t && t.listId !== l.id && !readOnly) update(t, { listId: l.id });
+        return;
+      }
       const after = b.classList.contains("dropAfter");
       b.classList.remove("dropBefore", "dropAfter");
       if (dragListId && dragListId !== l.id) moveList(dragListId, l.id, after);
@@ -1090,6 +1115,10 @@ function taskRow(t, showList = view.type !== "list") {
   const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
     check, el("div", { className: "body" }, el("div", { className: "title" }, titleNode(t.title)), meta));
   li.onclick = () => { selectedId = t.id; render(); };
+  // Drag a task onto a list in the sidebar to move it there.
+  li.draggable = true;
+  li.ondragstart = (e) => { dragTaskId = t.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.title); };
+  li.ondragend = () => { dragTaskId = null; clearDropMarks(); };
   return li;
 }
 
@@ -1237,9 +1266,13 @@ $("archiveBtn").onclick = archiveOld;
 $("dClose").onclick = () => { selectedId = null; render(); };
 $("dCheck").onclick = () => toggleDone(sel());
 // Save the title as you type, so closing the tab mid-edit keeps it. An empty title is not saved.
-$("dTitle").oninput = () => { const v = $("dTitle").value.trim(); if (v) { sel().title = v; save(); renderNav(); renderMain(); } };
+$("dTitle").oninput = () => {
+  // A title is one line: a pasted line break becomes a space.
+  const ta = $("dTitle");
+  if (/[\r\n]/.test(ta.value)) { const at = ta.selectionStart; ta.value = ta.value.replace(/\r?\n|\r/g, " "); ta.selectionStart = ta.selectionEnd = at; }
+  const v = $("dTitle").value.trim(); if (v) { sel().title = v; save(); renderNav(); renderMain(); } };
 $("dTitle").onchange = () => { if (!$("dTitle").value.trim()) renderDetail(); };
-$("dTitle").onkeydown = (e) => { if (e.key === "Enter") $("dTitle").blur(); };
+$("dTitle").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); $("dTitle").blur(); } };
 $("addStep").onsubmit = (e) => {
   e.preventDefault();
   const input = e.target.elements[0];
@@ -1385,6 +1418,7 @@ $("rForm").onsubmit = (e) => {
   update(t, { recurrence: r, due: r.start });
 };
 
+$("version").textContent = VERSION;
 start();
 </script>
 </body>
