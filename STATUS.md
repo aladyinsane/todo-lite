@@ -8,7 +8,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-- Round 4 from Lauren's feedback (2026-12-14), as v4, on branch `round4` (Lauren: "Yes, start round 4"). Step 2, next on Lauren's OK: a fresh qa-peer checks the branch. Step 1 is built (42447c7, not pushed): long titles wrap in the detail pane; drag a task onto a sidebar list to move it; "v4 · 2026-12-14" at the bottom of the sidebar. Check: open `tasks.html?test`, paste a long title, drag a task to another list, look at the sidebar footer. Step 3: PR, merge on Lauren's OK (set the version date to the merge date).
+- Round 4 from Lauren's feedback (2026-12-14), as v4, on branch `round4` (Lauren: "Yes, start round 4"). Step 3, next on Lauren's OK: PR, merge on her OK (set the version date to the merge date). Step 2 done: a fresh qa-peer passed all five boxes in headless Edge, with two nits (a list drag doesn't clear a stale task drag; a short mouse drag on a row no longer selects it). Step 1 is built (42447c7, not pushed): long titles wrap in the detail pane; drag a task onto a sidebar list to move it; "v4 · 2026-12-14" at the bottom of the sidebar. Check: open `tasks.html?test`, paste a long title, drag a task to another list, look at the sidebar footer. Step 3: PR, merge on Lauren's OK (set the version date to the merge date).
 
 ## Ready
 
