@@ -8,7 +8,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-- Round 4 from Lauren's feedback (2026-12-14), as v4, on branch `round4` (Lauren: "Yes, start round 4"). Step 3: merge PR #5 on Lauren's OK (set the version date to the merge date first). A fresh qa-peer passed the nit 1 fix (393d442). Step 2 done: a fresh qa-peer passed all five boxes in headless Edge, with two nits (a list drag doesn't clear a stale task drag; a short mouse drag on a row no longer selects it). Step 1 is built (42447c7, not pushed): long titles wrap in the detail pane; drag a task onto a sidebar list to move it; "v4 · 2026-12-14" at the bottom of the sidebar. Check: open `tasks.html?test`, paste a long title, drag a task to another list, look at the sidebar footer. Step 3: PR, merge on Lauren's OK (set the version date to the merge date).
+- Merge PR #5 (round 4, v4) on Lauren's OK; set the version date to the merge date first. Built on branch `round4` from her 2026-12-14 feedback (Lauren: "Yes, start round 4"): long titles wrap in the detail pane; drag a task onto a sidebar list to move it; "v4 · 2026-12-14" at the bottom of the sidebar. A fresh qa-peer passed all five boxes in headless Edge with two nits; nit 1 (a list drag didn't clear a stale task drag) is fixed in 393d442 and passed a second fresh qa-peer; nit 2 (a short mouse drag on a row no longer selects it) is left as is. Check: open `tasks.html?test`, paste a long title, drag a task to another list, look at the sidebar footer.
 
 ## Ready
 
