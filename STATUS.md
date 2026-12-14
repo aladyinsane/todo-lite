@@ -8,9 +8,10 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
+- Round 4 from Lauren's feedback (2026-12-14), as v4, on branch `round4` (Lauren: "Yes, start round 4"). Step 1, build: long titles wrap in the detail pane; drag a task onto a sidebar list to move it; "v4" with its date at the bottom of the sidebar. Check: open `tasks.html?test`, paste a long title, drag a task to another list, look at the sidebar footer. Step 2: a fresh qa-peer checks it. Step 3: PR, merge on Lauren's OK.
+
 ## Ready
 
-- Build round 4 from Lauren's feedback (2026-12-14), as v4. (1) Long task titles wrap in the detail pane instead of being cut off. (2) Drag a task onto a list in the sidebar to move it there. (3) Show a version number, "v4 · 2026-12-14", at the bottom of the sidebar, bumped with each merged round, so she can see which version is at work.
 - Fix three qa-peer nits from round 2. The archive year uses UTC (a task done late on 31 Dec can go to next year's file); leaving search with Esc keeps the detail pane on a task not in the view; prune failures log as "Backup failed".
 - Fix a qa-peer nit from round 6: a task whose list no longer exists is counted in the sidebar but not shown. Only a hand edit causes it.
 - Fix two qa-peer nits from round 5. The conflict gate says "unsaved edits" when the file appears just before "Start a new task list"; the status bar can be blank or stale while a gate shows.
