@@ -1036,7 +1036,7 @@ function renderNav() {
     // Drag a list up or down to reorder; Alt+Up / Alt+Down does the same from the keyboard.
     b.draggable = true;
     b.title = "Drag to reorder (or Alt+Up / Alt+Down)";
-    b.ondragstart = (e) => { dragListId = l.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l.name); };
+    b.ondragstart = (e) => { dragListId = l.id; dragTaskId = null; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l.name); };
     b.ondragend = () => { dragListId = null; clearDropMarks(); };
     b.ondragover = (e) => {
       // A task dragged here moves to this list (one already in it shows no drop mark).
