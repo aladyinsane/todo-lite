@@ -10,9 +10,9 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Ready
 
-- Nits (qa-peer round 2): archive year uses UTC (a task done late on 31 Dec can go to next year's file); leaving search with Esc keeps the detail pane on a task not in the view; prune failures log as "Backup failed".
-- Nit (qa-peer round 6): a task whose list no longer exists is counted in the sidebar but not shown. Only a hand edit causes it.
-- Nit (qa-peer round 5): the conflict gate says "unsaved edits" when the file appears just before "Start a new task list"; the status bar can be blank or stale while a gate shows.
+- Fix three qa-peer nits from round 2. The archive year uses UTC (a task done late on 31 Dec can go to next year's file); leaving search with Esc keeps the detail pane on a task not in the view; prune failures log as "Backup failed".
+- Fix a qa-peer nit from round 6: a task whose list no longer exists is counted in the sidebar but not shown. Only a hand edit causes it.
+- Fix two qa-peer nits from round 5. The conflict gate says "unsaved edits" when the file appears just before "Start a new task list"; the status bar can be blank or stale while a gate shows.
 
 ## Done
 
