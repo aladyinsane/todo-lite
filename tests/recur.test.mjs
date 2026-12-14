@@ -1,5 +1,5 @@
 // Checks the recurrence rules in tasks.html against dates worked out by hand from a calendar.
-// Run: node --test tests
+// Run: node --test
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

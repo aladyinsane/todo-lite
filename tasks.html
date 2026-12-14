@@ -231,7 +231,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v4 · 2026-12-14";
+const VERSION = "v5 · 2026-12-14";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -373,6 +373,21 @@ const Recur = (() => {
 })();
 // ==RECUR END==
 
+// ==DATA START== (tests/data.test.mjs loads this block on its own)
+// The year a task was completed, by the local clock. completedAt is in UTC, so in a time zone behind UTC
+// a task done late on 31 Dec already says next year. A date with no time (a hand edit) keeps its own year.
+function archiveYear(completedAt) {
+  const s = String(completedAt), d = new Date(s);
+  return isNaN(d) || !s.includes("T") ? s.slice(0, 4) : String(d.getFullYear());
+}
+
+// The list a task goes in: its own, or the first list if it has none or its list no longer exists
+// (only a hand edit does that). Used when tasks.json is read, so no task is left out of every list.
+function listIdOrFirst(lists, listId) {
+  return listId != null && lists.some((l) => l.id === listId) ? listId : lists[0].id;
+}
+// ==DATA END==
+
 // ---------- storage ----------
 // The folder handle is kept in IndexedDB so the page can reopen the same folder next time.
 const TEST_MODE = new URLSearchParams(location.search).has("test");
@@ -461,10 +476,11 @@ async function readFile() {
   const parsed = JSON.parse(text);
   if (!Array.isArray(parsed.lists) || !Array.isArray(parsed.tasks)) throw new Error("it is missing lists or tasks");
   if (!parsed.lists.length) parsed.lists.push({ id: newId(), name: "Tasks" });
-  // Fill in anything missing (e.g. after a hand edit), so the page can show every task.
+  // Fill in anything missing (e.g. after a hand edit), so the page can show every task. This changes only
+  // what the page holds: reading never saves, so tasks.json changes only with the next edit.
   parsed.tasks = parsed.tasks.filter((t) => t && typeof t === "object").map((t) => ({
     steps: [], notes: "", due: null, myDay: null, done: false, completedAt: null, createdAt: new Date().toISOString(),
-    ...t, id: t.id || newId(), title: String(t.title ?? "(no title)"), listId: t.listId ?? parsed.lists[0].id,
+    ...t, id: t.id || newId(), title: String(t.title ?? "(no title)"), listId: listIdOrFirst(parsed.lists, t.listId),
     steps: Array.isArray(t.steps) ? t.steps : [], notes: String(t.notes ?? ""),
   }));
   return { data: parsed, lastModified: file.lastModified, text };
@@ -520,12 +536,15 @@ function save() {
   saveTimer = setTimeout(() => { saveTimer = null; queueWrite(); }, 300);
 }
 
-// tasks.json changed or vanished outside the page while this page had unsaved edits. Stop and let Lauren choose.
+// tasks.json changed or vanished outside the page while this page had unsaved edits, or appeared after the page
+// found none and started a new task list. Stop and let Lauren choose.
 // onDisk is the file's state now: null if it is gone, else its lastModified.
 async function conflict(onDisk) {
   const missing = onDisk === null;
+  const appeared = !missing && !fileExists; // the page found no tasks.json; now there is one
+  const waiting = "Not saved: waiting for your choice";
   readOnly = true;
-  setStatus("Not saved: waiting for your choice", true);
+  setStatus(waiting, true);
   let copyName = `tasks-conflict-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   try {
     const w = await (await dir.getFileHandle(copyName, { create: true })).createWritable();
@@ -539,13 +558,20 @@ async function conflict(onDisk) {
     : "Saving a copy of this page's version failed, so loading the file's version would lose your edits here. ";
   if (missing) {
     gate(`${FILE} is no longer in "${dir.name}" (it was moved, renamed or deleted outside this page). ` + saved +
-      "Keep this page's version to save it as a new tasks.json.", [keep]);
+      "Keep this page's version to save it as a new tasks.json.", [keep], waiting, true);
+  } else if (appeared) {
+    gate(`A ${FILE} appeared in "${dir.name}" after this page found none (for example, OneDrive finished syncing it), ` +
+      "so the new task list started here was not saved. " + saved +
+      "Load the file's version, or keep this page's new task list and overwrite the file.", [
+      ["Load the file's version", openFile],
+      keep,
+    ], waiting, true);
   } else {
     gate(`${FILE} was changed outside this page (for example by OneDrive) while you had unsaved edits here. ` + saved +
       "Load the file's version, or keep this page's version and overwrite the file.", [
       ["Load the file's version", openFile],
       keep,
-    ]);
+    ], waiting, true);
   }
 }
 
@@ -572,7 +598,7 @@ async function archiveOld() {
     const job = writeChain.then(async () => {
       const byYear = new Map();
       for (const t of tasks) {
-        const y = t.completedAt.slice(0, 4);
+        const y = archiveYear(t.completedAt);
         if (!byYear.has(y)) byYear.set(y, []);
         byYear.get(y).push(t);
       }
@@ -600,8 +626,8 @@ async function archiveOld() {
     await job;
   } catch (e) {
     archiving = false;
-    if ($("gate").hidden) $("app").inert = false;
-    setStatus("Archive failed: " + e.message + ". Nothing was removed.", true);
+    // A message screen that came up meanwhile keeps its own status line.
+    if ($("gate").hidden) { $("app").inert = false; setStatus("Archive failed: " + e.message + ". Nothing was removed.", true); }
     return;
   }
   // Remove only tasks still exactly as they were archived (safety net if anything changed meanwhile).
@@ -616,7 +642,7 @@ async function archiveOld() {
   if ($("gate").hidden) $("app").inert = false;
   save(); render();
   archiving = false;
-  setStatus(`Archived ${ids.size} task(s)`);
+  if ($("gate").hidden) setStatus(`Archived ${ids.size} task(s)`);
 }
 
 // ---------- backups ----------
@@ -682,14 +708,19 @@ async function writeBackup(text) {
 }
 
 // Keep the last BACKUP_DAYS days of daily backups. Only files named tasks-YYYY-MM-DD.json are touched.
+// Today's copy is already made when this runs, so a failure here is logged on its own, not as a failed backup.
 async function pruneBackups(bdir) {
-  const keepFrom = Recur.addDays(today(), -(BACKUP_DAYS - 1));
-  const old = [];
-  for await (const [name, h] of bdir.entries()) {
-    const m = /^tasks-(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
-    if (h.kind === "file" && m && m[1] < keepFrom) old.push(name);
+  try {
+    const keepFrom = Recur.addDays(today(), -(BACKUP_DAYS - 1));
+    const old = [];
+    for await (const [name, h] of bdir.entries()) {
+      const m = /^tasks-(\d{4}-\d{2}-\d{2})\.json$/.exec(name);
+      if (h.kind === "file" && m && m[1] < keepFrom) old.push(name);
+    }
+    for (const name of old) await bdir.removeEntry(name);
+  } catch (e) {
+    console.warn("Could not remove old backups", e);
   }
-  for (const name of old) await bdir.removeEntry(name);
 }
 
 async function renderBackupLine() {
@@ -738,6 +769,8 @@ function queueBackup() {
   renderBackupLine();
 }
 
+// The status line at the bottom of the sidebar. A message screen sets it too (see gate), so it is current
+// while the screen is up and the moment the screen goes.
 function setStatus(msg, isError = false) {
   const s = $("fileStatus");
   s.textContent = (dir ? dir.name + "/" + FILE + ": " : "") + msg;
@@ -757,7 +790,8 @@ async function load() {
   } catch (e) {
     readOnly = true;
     gate(`Could not read ${FILE} in "${dir.name}": ${e.message}. The page will not change the file. ` +
-      "Fix it or restore a copy from the backups folder, then try again.", [["Try again", openFile]]);
+      "Fix it or restore a copy from the backups folder, then try again.", [["Try again", openFile]],
+      "Could not read the file. Nothing was changed.", true);
     return;
   }
   if (seq !== editSeq) { // cannot happen through the page (it is locked); kept as a safety net
@@ -780,7 +814,7 @@ async function load() {
         data = emptyData(); fileExists = false; lastModified = null; lastText = null; readOnly = false;
         hideGate(); render(); save(); setStatus("Started a new task list");
       }, true],
-    ]);
+    ], "Not found: waiting for your choice", true);
     return;
   }
   data = result.data;
@@ -800,7 +834,7 @@ async function load() {
 
 // Load behind a "Loading" screen, so nothing can be edited until the file is in.
 async function openFile() {
-  gate("Loading your tasks...", []);
+  gate("Loading your tasks...", [], "Loading...");
   await load();
 }
 
@@ -882,10 +916,12 @@ function hideGate() {
 }
 
 // A message screen over the page. The page underneath cannot be clicked or typed into while it is up.
-function gate(msg, buttons) {
+// status is the matching line for the status bar, so it never shows something older than the screen.
+function gate(msg, buttons, status, isError = false) {
   $("gate").hidden = false;
   $("app").inert = true;
   $("gateMsg").textContent = msg;
+  setStatus(status, isError);
   const b = $("gateButtons");
   b.replaceChildren();
   for (const [label, fn, secondary] of buttons) {
@@ -898,7 +934,7 @@ async function pickFolder() {
     const h = await window.showDirectoryPicker({ id: "todo-lite", mode: "readwrite" });
     await useFolder(h);
   } catch (e) {
-    if (e.name !== "AbortError") gate("Could not open that folder: " + e.message, [["Choose folder", pickFolder]]);
+    if (e.name !== "AbortError") gate("Could not open that folder: " + e.message, [["Choose folder", pickFolder]], "Could not open that folder", true);
   }
 }
 
@@ -909,7 +945,7 @@ async function start() {
     return;
   }
   if (!window.showDirectoryPicker) {
-    gate("This page needs Microsoft Edge or Google Chrome (it saves to a folder on your computer).", []);
+    gate("This page needs Microsoft Edge or Google Chrome (it saves to a folder on your computer).", [], "Not open: needs Edge or Chrome", true);
     return;
   }
   let saved = null;
@@ -924,10 +960,10 @@ async function start() {
         useFolder(saved);
       }],
       ["Choose a different folder", pickFolder, true],
-    ]);
+    ], "Not open yet: waiting for your OK");
     return;
   }
-  gate("Choose the folder for your tasks. A local folder (not OneDrive) avoids sync conflicts. The page saves tasks.json there, plus a daily copy in a backups folder.", [["Choose folder", pickFolder]]);
+  gate("Choose the folder for your tasks. A local folder (not OneDrive) avoids sync conflicts. The page saves tasks.json there, plus a daily copy in a backups folder.", [["Choose folder", pickFolder]], "No folder chosen yet");
 }
 
 // ---------- state ----------
@@ -1216,12 +1252,21 @@ $("search").oninput = () => {
     const b = beforeSearch;
     const ok = b && (b.type !== "list" || data.lists.some((l) => l.id === b.id)) && (b.type !== "tag" || data.tasks.some((t) => tagsOf(t.title).includes(b.tag)));
     view = ok ? b : { type: "myday" };
+    // A task opened from the results may not be in the view you go back to: then close the detail pane.
+    if (selectedId && !tasksInView().some((t) => t.id === selectedId)) selectedId = null;
   }
   render();
 };
 $("search").onkeydown = (e) => {
   if (e.key === "Escape") { $("search").value = ""; $("search").oninput(); $("search").blur(); }
 };
+// Esc also leaves a search when the cursor is not in a box, e.g. after you click a task in the results
+// (that moves focus out of the search box). In a box, Esc keeps its own meaning there.
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || view.type !== "search" || !$("gate").hidden) return;
+  if (e.target instanceof Element && e.target.matches("input, textarea, select")) return;
+  $("search").value = ""; $("search").oninput();
+});
 
 // ---------- events ----------
 $("addTask").onsubmit = (e) => {
