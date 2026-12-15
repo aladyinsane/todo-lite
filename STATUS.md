@@ -6,11 +6,13 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
+- Merge PR #6: v5 fixes the six small qa-peer findings from rounds 2, 5 and 6 (archive year by local date, Esc out of search closes the detail pane, backup prune message, conflict wording, status line under message screens, a task whose list is gone shows in the first list). Fresh qa-peer passed. Check: in the PR's `tasks.html`, search, open a task from another list, press Esc: the detail pane closes, and the sidebar says v5. After the merge, copy `tasks.html` to work.
+
 ## In progress
 
-- Fix the six qa-peer nits from rounds 2, 5 and 6 in one PR (v5), in a fresh session and worktree `C:\dev\todo-lite-wt\qa-nits`. Round 2: the archive year uses UTC (a task done late on 31 Dec can go to next year's file); leaving search with Esc keeps the detail pane on a task not in the view; prune failures log as "Backup failed". Round 5: the conflict gate says "unsaved edits" when the file appears just before "Start a new task list"; the status bar can be blank or stale while a gate shows. Round 6: a task whose list no longer exists is counted in the sidebar but not shown (only a hand edit causes it). Produces: the PR, tests passing, a fresh qa-peer pass. Check: in the PR's `tasks.html`, search, open a task from another list, press Esc: the detail pane closes; the sidebar says v5.
-
 ## Ready
+
+- After PR #6 merges, fix the three small nits its qa-peer found, in one PR. If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). The backup-folder error in `chooseBackupFolder` can replace a message screen's status line (a narrow race; the status is fixed when the screen goes). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
 
 ## Done
 
