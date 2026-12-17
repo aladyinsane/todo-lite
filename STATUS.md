@@ -6,13 +6,9 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Review and merge PR #9 (v7). Then at work, copy `tasks.html`, build the agent from `docs/copilot-agent.md` and try it on one real sticky note. Check: steps land in the task in under 3 minutes. Tell me what felt slow or wrong.
+- At work, copy `tasks.html`, build the agent from `docs/copilot-agent.md` and try it on one real meeting's sticky and Teams chat. Check: tasks and steps land in Inbox in under 3 minutes. Tell me what felt slow or wrong.
 
 ## In progress
-
-- Build v7 in PR #9 on branch `v7` (OK'd 2026-12-17; both steps built; qa-peer passed, its 2 doc fixes made): the agent also finds the tasks in scattered notes. Steps, each with a check:
-  1. Done: Paste into "+ Add task": a line with no dash is a task, a dash line below it is a step of that task; one line pastes as now. Check: paste 2 tasks, the second with 4 dash steps, and get 2 tasks with the steps attached.
-  2. Done: Rewrite `docs/copilot-agent.md` for both jobs (notes in, tasks out with steps only when needed; a named task in, steps out), still one screen. Check: at work, paste today's sticky plus its Teams chat.
 
 ## Ready
 
@@ -22,6 +18,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-17: v7 merged (PR #9): the agent turns scattered meeting notes into tasks, with steps only where needed and a "Not sure" list; pasting into "+ Add a task" adds the tasks with their steps. qa-peer passed; its 2 doc fixes made. Branch and worktree deleted.
 - 2026-12-17: v6 merged (PR #8, dfa7648): paste several lines into Add step to make one step per line, and the short "Break it down" agent doc; `docs/copilot-prompts.md` removed. Two qa-peer passes. Branch and worktree deleted.
 - 2026-12-16: Planning session done. Main need: breaking fuzzy meeting work into a first step, and a short daily list. Chose Option 2: a "Break it down" Copilot agent plus paste to steps. Habits (Lauren): My Day plus at most 3 from This Week each morning; only Inbox and flags during the day; full scan weekly; a flag means a quick reply, bigger work becomes a task. PR #7 closed unmerged (more than needed; branch `agent-doc` and its worktree kept for reference). Send to Copilot and Review suggestions dropped.
 - 2026-12-16: v5 in use at work (Lauren).
