@@ -2,19 +2,13 @@ Tier: Active
 
 # todo-lite: status
 
-A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to OneDrive. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent (planned, v6).
+A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to OneDrive. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent (`docs/copilot-agent.md`, v6).
 
 ## Waiting on Lauren
 
-- Review and merge PR #8 (v6), then do step 4 at work. Steps 1 to 3 are built; a first qa-peer passed with fixes (6e425fb), and a second passed the fixes with no blockers.
+- At work, copy `tasks.html`, build the agent from `docs/copilot-agent.md` and try it on one real sticky note. Check: steps land in the task in under 3 minutes. Tell me what felt slow or wrong.
 
 ## In progress
-
-- Build v6 in PR #8 on branch `v6` (OK'd 2026-12-16; steps 1 to 3 done). Steps, each with a check:
-  1. Done: Paste to steps: pasting several lines into "Add step" makes one step per line, with leading `-`, `*` or `1.` removed and blank lines skipped. One line works as now. Check: paste a 4-line list, get 4 steps.
-  2. Done: Rewrite `docs/copilot-agent.md` short: Agent Builder setup with no knowledge sources, and instructions that turn a pasted task title and sticky note into a first step of 30 minutes or less, 3 to 7 short steps in a box with a Copy button, verb first; a question for the requester only when the work is unclear, as one of the first two steps; then a rough size in hours. Check: fits one screen.
-  3. Done: Remove `docs/copilot-prompts.md`: its three tasks.json prompts need an upload and won't be used; the notes prompt moves into the agent. Check: nothing links to it.
-  4. After merge, at work (Lauren): copy `tasks.html`, build the agent, try it on one real sticky note. Check: steps land in the task in under 3 minutes.
 
 ## Ready
 
@@ -24,6 +18,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-17: v6 merged (PR #8, dfa7648): paste several lines into Add step to make one step per line, and the short "Break it down" agent doc; `docs/copilot-prompts.md` removed. Two qa-peer passes. Branch and worktree deleted.
 - 2026-12-16: Planning session done. Main need: breaking fuzzy meeting work into a first step, and a short daily list. Chose Option 2: a "Break it down" Copilot agent plus paste to steps. Habits (Lauren): My Day plus at most 3 from This Week each morning; only Inbox and flags during the day; full scan weekly; a flag means a quick reply, bigger work becomes a task. PR #7 closed unmerged (more than needed; branch `agent-doc` and its worktree kept for reference). Send to Copilot and Review suggestions dropped.
 - 2026-12-16: v5 in use at work (Lauren).
 - 2026-12-15: v5 merged (PR #6, 3e333df, merged by Lauren): six small qa-peer fixes. Branch and worktree deleted 2026-12-16.
