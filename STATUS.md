@@ -2,15 +2,15 @@ Tier: Active
 
 # todo-lite: status
 
-A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to OneDrive. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent (`docs/copilot-agent.md`, v6).
+A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to OneDrive. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent that turns meeting notes into tasks and steps (`docs/copilot-agent.md`).
 
 ## Waiting on Lauren
 
-- After v7 merges, at work, copy `tasks.html`, build the agent from `docs/copilot-agent.md` and try it on one real sticky note. Check: steps land in the task in under 3 minutes. Tell me what felt slow or wrong.
+- Review and merge PR #9 (v7). Then at work, copy `tasks.html`, build the agent from `docs/copilot-agent.md` and try it on one real sticky note. Check: steps land in the task in under 3 minutes. Tell me what felt slow or wrong.
 
 ## In progress
 
-- Build v7 in PR #9 on branch `v7` (OK'd 2026-12-17; both steps built, qa-peer checking): the agent also finds the tasks in scattered notes. Steps, each with a check:
+- Build v7 in PR #9 on branch `v7` (OK'd 2026-12-17; both steps built; qa-peer passed, its 2 doc fixes made): the agent also finds the tasks in scattered notes. Steps, each with a check:
   1. Done: Paste into "+ Add task": a line with no dash is a task, a dash line below it is a step of that task; one line pastes as now. Check: paste 2 tasks, the second with 4 dash steps, and get 2 tasks with the steps attached.
   2. Done: Rewrite `docs/copilot-agent.md` for both jobs (notes in, tasks out with steps only when needed; a named task in, steps out), still one screen. Check: at work, paste today's sticky plus its Teams chat.
 
