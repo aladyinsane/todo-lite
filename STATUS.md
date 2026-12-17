@@ -6,18 +6,19 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- OK the v6 steps under In progress, or change them. Nothing is built yet.
+- Say go for v6 step 2 (the short agent doc).
 
 ## In progress
 
-- Build v6 in one PR, after Lauren's OK. Steps, each with a check:
-  1. Paste to steps: pasting several lines into "Add step" makes one step per line, with leading `-`, `*` or `1.` removed and blank lines skipped. One line works as now. Check: paste a 4-line list, get 4 steps.
+- Build v6 in one PR on branch `v6` (OK'd 2026-12-16; step 1 done, fe4d122). Steps, each with a check:
+  1. Done: Paste to steps: pasting several lines into "Add step" makes one step per line, with leading `-`, `*` or `1.` removed and blank lines skipped. One line works as now. Check: paste a 4-line list, get 4 steps.
   2. Rewrite `docs/copilot-agent.md` short: Agent Builder setup with no knowledge sources, and instructions that turn a pasted task title and sticky note into a first step of 30 minutes or less, then 2 to 6 steps, one per line, verb first, ready to paste; then one question to ask the requester. Check: fits one screen.
   3. Remove `docs/copilot-prompts.md`: its three tasks.json prompts need an upload and won't be used; the notes prompt moves into the agent. Check: nothing links to it.
   4. After merge, at work (Lauren): copy `tasks.html`, build the agent, try it on one real sticky note. Check: steps land in the task in under 3 minutes.
 
 ## Ready
 
+- Make long step titles wrap in the detail pane, as task titles do since v4; now they are cut off.
 - Decide whether backups should always go in `.\backups`. It was planned for v6 before the 2026-12-16 replan and never built.
 - Fix the two small nits PR #6's qa-peer found, in one PR (a third was planned for v6 and never built; which one isn't recorded). If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
 
