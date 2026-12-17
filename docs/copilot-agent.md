@@ -17,8 +17,8 @@ These steps follow Microsoft's Agent Builder docs and are not tried at work yet;
 **Notes from a meeting:**
 1. Open the agent and paste everything into one message: the sticky, the Teams chat, the recap if there is one. Add a line `Context: ...` for anything that is only in your head. Press Enter.
 2. Read the "Not sure" lines under the box. If one matters, reply with the answer and it redoes the list.
-3. Click **Copy** on the box. In todo-lite, open Inbox, click **+ Add a task** and press Ctrl+V. Each task arrives with its steps.
-4. Paste the sticky into the Notes of the task it is most about, then delete the sticky.
+3. Click **Copy** on the box. In todo-lite, open Inbox (not My Day or Planned, which would put every task there), click **+ Add a task** and press Ctrl+V. Each task arrives with its steps.
+4. Copy the sticky again, paste it into the Notes of the task it is most about, then delete the sticky.
 
 **One task you already have:** type `Task:` and its title, paste your notes, press Enter. Click **Copy**, open the task in todo-lite, click **+ Add step** and press Ctrl+V.
 
