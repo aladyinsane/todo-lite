@@ -6,18 +6,15 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Nothing right now.
+- Run a planning session on what help I need and how todo-lite and Copilot fit in (prompt given in chat 2026-12-16). The Copilot agent work is paused until then.
 
 ## In progress
 
-Plan: a Copilot agent that reads my notes, email, Teams chats and a copy of my tasks, then suggests changes that I review and apply in todo-lite. Copilot never writes `tasks.json`; todo-lite stays its only writer. Output comes back by paste for now; Cowork or Copilot Projects may automate that later.
-
-1. Write `docs/copilot-agent.md` (PR #7, ready for Lauren's read and merge OK; starter prompts and usage modes added; qa-peer re-check passed): instructions to paste into Agent Builder at work. The agent takes my pasted notes, searches my email and Teams chats from the last 7 days, compares them with `tasks-for-copilot.txt`, and answers with one JSON block of changes: `add` (title with #tags, list name, due, steps), `update` (by task `id`: new title, due, list, steps to add), `done` (by `id`) and `drop` (by `id`). Each change has a `why` and, where there is one, a source link. The doc also says how to set the agent up. Check: read it; it fits on a screen or two and the format makes sense to you.
-2. Build v6 of todo-lite (one PR, then a fresh qa-peer). (a) Backups always go to `.\backups` next to `tasks.json`. (b) The "Choose backup folder" control becomes "Choose Copilot folder" (pick a OneDrive folder). The old backup-folder choice is ignored, not reused. (c) A "Send to Copilot" button writes `tasks-for-copilot.txt` there (JSON text: Copilot agents don't read `.json` files), in the shape `docs/copilot-agent.md` gives: open tasks, list names, ids. (d) A "Review suggestions" screen: paste the agent's JSON, see each change with its reason, tick the ones you want, click Apply. An add with no list goes to the first list. Unknown ids, list names that match no list or more than one, and bad JSON are listed and skipped; nothing changes until Apply. (e) Folded in from PR #6's qa-peer: an error from the folder picker can replace a message screen's status line (a narrow race; the status is fixed when the screen goes). Check: in `tasks.html?test`, paste a sample changes block, apply two of four changes, and see only those two happen. README updated.
-3. Set it up at work (yours, after step 2 merges): copy `tasks.html`, choose the Copilot folder, create the agent from `docs/copilot-agent.md`, and add a daily repeating task "Run task triage". Check: one real run, from Send to Copilot to Apply.
+- Nothing right now.
 
 ## Ready
 
+- Pick the Copilot agent work back up only if the planning session keeps it. PR #7 (`docs/copilot-agent.md`) is open and passed qa-peer, not merged. Ideas not yet agreed: Send to Copilot copies a compact task list to the clipboard (no files, no Copilot folder), three starter prompts, drop the pre-v6 `tasks.txt` path. v6 was next: backups always in `.\backups` and a Review suggestions screen.
 - Fix the two small nits PR #6's qa-peer found, in one PR (a third went into v6). If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
 
 ## Done
