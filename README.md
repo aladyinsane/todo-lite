@@ -23,8 +23,8 @@ Next time you open the page, click **Open** and allow access in Edge's prompt. I
 - **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.
 - **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
 - **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one.
-- Click a task to see its steps, notes, due date, list and repeat. Click a step to edit it (Esc cancels). Drag the pane's left edge to make it wider; double-click the edge to reset.
-- **Version**: the bottom of the sidebar shows the version, such as `v5 · 2026-12-14`. Compare it with this repo to see if the copy at work is current.
+- Click a task to see its steps, notes, due date, list and repeat. Click a step to edit it (Esc cancels). Paste several lines into **+ Add step** to add one step per line; list markers such as `-` or `1.` are dropped. Drag the pane's left edge to make it wider; double-click the edge to reset.
+- **Version**: the bottom of the sidebar shows the version, such as `v6 · 2026-12-16`. Compare it with this repo to see if the copy at work is current.
 
 ## If something goes wrong
 

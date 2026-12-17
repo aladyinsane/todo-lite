@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst } = new Function(block + "\nreturn { archiveYear, listIdOrFirst };")();
+const { archiveYear, listIdOrFirst, stepLines } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -42,4 +42,27 @@ test("list: a task whose list no longer exists goes to the first list", () => {
 test("list: a task with no list goes to the first list", () => {
   assert.equal(listIdOrFirst(lists, undefined), "a");
   assert.equal(listIdOrFirst(lists, null), "a");
+});
+
+test("steps: one per line, markers and blank lines dropped", () => {
+  const pasted = "First step: email Sam\r\n\r\n- Pull the totals\n* Draft the chart\n• Check with Lee\n1. Send it\n2) Book a review\n- [ ] Close the loop\n   \n";
+  assert.deepEqual(stepLines(pasted), [
+    "First step: email Sam", "Pull the totals", "Draft the chart", "Check with Lee",
+    "Send it", "Book a review", "Close the loop",
+  ]);
+});
+
+test("steps: numbers and dashes inside a title are kept", () => {
+  assert.deepEqual(stepLines("1.5 hours of review\n-5 degrees check\n2026 budget"), [
+    "1.5 hours of review", "-5 degrees check", "2026 budget",
+  ]);
+});
+
+test("steps: a line that is only a marker is skipped", () => {
+  assert.deepEqual(stepLines("Call Dana\n-\n*\n1.\n- [ ]\n[ ]\n\t- x"), ["Call Dana", "x"]);
+});
+
+test("steps: one line stays one step, empty text gives none", () => {
+  assert.deepEqual(stepLines("Call Dana"), ["Call Dana"]);
+  assert.deepEqual(stepLines("\n  \n"), []);
 });
