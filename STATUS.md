@@ -10,9 +10,9 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-- Build v7 in one PR on branch `v7` (OK'd 2026-12-17): the agent also finds the tasks in scattered notes. Steps, each with a check:
-  1. Paste into "+ Add task": a line with no dash is a task, a dash line below it is a step of that task; one line pastes as now. Check: paste 2 tasks, the second with 4 dash steps, and get 2 tasks with the steps attached.
-  2. Rewrite `docs/copilot-agent.md` for both jobs (notes in, tasks out with steps only when needed; a named task in, steps out), still one screen. Check: at work, paste today's sticky plus its Teams chat.
+- Build v7 in PR #9 on branch `v7` (OK'd 2026-12-17; both steps built, qa-peer checking): the agent also finds the tasks in scattered notes. Steps, each with a check:
+  1. Done: Paste into "+ Add task": a line with no dash is a task, a dash line below it is a step of that task; one line pastes as now. Check: paste 2 tasks, the second with 4 dash steps, and get 2 tasks with the steps attached.
+  2. Done: Rewrite `docs/copilot-agent.md` for both jobs (notes in, tasks out with steps only when needed; a named task in, steps out), still one screen. Check: at work, paste today's sticky plus its Teams chat.
 
 ## Ready
 
