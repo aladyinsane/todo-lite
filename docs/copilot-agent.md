@@ -18,10 +18,10 @@ In todo-lite, add a daily repeating task `Run task triage` so it shows in My Day
 ## Use
 
 1. In todo-lite, click **Send to Copilot**. It writes `tasks-for-copilot.txt` to your Copilot folder.
-2. Open the agent. Attach `tasks-for-copilot.txt` (type `/` and pick it) so it reads today's copy. Then paste any notes, or pick a starter prompt.
+2. Open the agent. Attach `tasks-for-copilot.txt` (type `/` and pick it) so it reads today's copy; if it doesn't show up yet, upload it from your Copilot folder instead. Then paste any notes, or pick a starter prompt.
 3. Copy the agent's whole answer. In todo-lite, open **Review suggestions**, paste, tick what you want, and click **Apply**.
 
-Before v6, you can attach `tasks.json` instead (the instructions handle it) and make the changes by hand.
+Before v6, attach a copy of `tasks.json` renamed to `tasks.txt` (the instructions handle it) and make the changes by hand.
 
 ## Instructions to paste
 
@@ -38,7 +38,7 @@ INPUTS
    - "steps": each has "title" and "done"
    - "repeats": text such as "Every week on Mon", or null
    #words in a title are tags.
-   If I attach tasks.json instead: find each task's list name from its "listId", skip tasks where "done" is true, and treat a task with "recurrence" as repeating.
+   If I attach tasks.txt (a copy of my full task file) instead: find each task's list name from its "listId", skip tasks where "done" is true, and treat a task whose "recurrence" is not null as repeating.
 2. Anything I paste: meeting notes, a brain dump, an email.
 3. My email and Teams chats from the last 7 days, or the period I name. Look for requests made to me, things I said I'd do, deadlines, decisions that change or cancel work, and replies that show something is finished.
 
