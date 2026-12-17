@@ -231,7 +231,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v5 · 2026-12-14";
+const VERSION = "v6 · 2026-12-16";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -385,6 +385,13 @@ function archiveYear(completedAt) {
 // (only a hand edit does that). Used when tasks.json is read, so no task is left out of every list.
 function listIdOrFirst(lists, listId) {
   return listId != null && lists.some((l) => l.id === listId) ? listId : lists[0].id;
+}
+// Pasted text as step titles: one per line, blank lines skipped, a leading list marker
+// ("-", "*", "•", "1.", "2)") and checkbox ("[ ]") removed.
+function stepLines(text) {
+  return text.split(/\r\n|\r|\n/)
+    .map((s) => s.trim().replace(/^(?:[-*•–+]\s+|\d{1,2}[.)]\s+)?(?:\[[ xX]\]\s+)?/, "").trim())
+    .filter(Boolean);
 }
 // ==DATA END==
 
@@ -1324,6 +1331,16 @@ $("addStep").onsubmit = (e) => {
   const title = input.value.trim();
   if (title) { sel().steps.push({ id: newId(), title, done: false }); save(); render(); }
   input.value = "";
+};
+// Pasting several lines (such as a Copilot breakdown) adds one step per line.
+// One line pastes into the box as usual.
+$("addStep").elements[0].onpaste = (e) => {
+  const lines = stepLines(e.clipboardData.getData("text/plain"));
+  if (lines.length < 2) return;
+  e.preventDefault();
+  const t = sel();
+  for (const title of lines) t.steps.push({ id: newId(), title, done: false });
+  save(); render();
 };
 $("dMyDay").onclick = () => {
   const t = sel();
