@@ -14,7 +14,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Ready
 
-- Pick the Copilot agent work back up only if the planning session keeps it. PR #7 (`docs/copilot-agent.md`) is open and passed qa-peer, not merged. Ideas not yet agreed: Send to Copilot copies a compact task list to the clipboard (no files, no Copilot folder), three starter prompts, drop the pre-v6 `tasks.txt` path. v6 was next: backups always in `.\backups` and a Review suggestions screen.
+- Pick the Copilot agent work back up only if the planning session keeps it. PR #7 (`docs/copilot-agent.md`) is open and passed qa-peer, not merged. Ideas not yet agreed: Send to Copilot copies a compact task list to the clipboard (no files, no Copilot folder; Copilot's message limit is 18,000 characters per Microsoft, as low as 8,000 per user reports), three starter prompts, drop the pre-v6 `tasks.txt` path. v6 was next: backups always in `.\backups` and a Review suggestions screen.
 - Fix the two small nits PR #6's qa-peer found, in one PR (a third went into v6). If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
 
 ## Done
