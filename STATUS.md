@@ -6,7 +6,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Review and merge PR #8 (v6), then do step 4 at work. Steps 1 to 3 are built; a first qa-peer passed with fixes (6e425fb), a second is checking them.
+- Review and merge PR #8 (v6), then do step 4 at work. Steps 1 to 3 are built; a first qa-peer passed with fixes (6e425fb), and a second passed the fixes with no blockers.
 
 ## In progress
 
