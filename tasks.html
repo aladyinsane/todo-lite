@@ -231,7 +231,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v6 · 2026-12-16";
+const VERSION = "v7 · 2026-12-17";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -386,12 +386,29 @@ function archiveYear(completedAt) {
 function listIdOrFirst(lists, listId) {
   return listId != null && lists.some((l) => l.id === listId) ? listId : lists[0].id;
 }
-// Pasted text as step titles: one per line, a leading list marker ("-", "*", "•", "1.", "2)")
-// and checkbox ("[ ]") removed; blank lines and lines that are only a marker skipped.
+// A leading list marker ("-", "*", "•", "1.", "2)") and checkbox ("[ ]") on a pasted line.
+const MARKER = /^(?:(?:[-*•–+]|\d{1,2}[.)])(?=\s|$))?\s*(?:\[[ xX]\](?=\s|$))?/;
+const BULLET = /^[-*•–+](?=\s)/;
+// Pasted text as step titles: one per line, marker removed; blank lines and lines that are only a marker skipped.
 function stepLines(text) {
-  return text.split(/\r\n|\r|\n/)
-    .map((s) => s.trim().replace(/^(?:(?:[-*•–+]|\d{1,2}[.)])(?=\s|$))?\s*(?:\[[ xX]\](?=\s|$))?/, "").trim())
-    .filter(Boolean);
+  return text.split(/\r\n|\r|\n/).map((s) => s.trim().replace(MARKER, "").trim()).filter(Boolean);
+}
+// Pasted text as tasks with steps: a line is a task; a line below a task is one of its steps
+// if it is indented more, or starts with a bullet ("-") under a task that doesn't.
+// So "Task\n- step" and "- Task\n  - step" both work, and a plain list of bullets is all tasks.
+function taskLines(text) {
+  const tasks = [];
+  for (const raw of text.split(/\r\n|\r|\n/)) {
+    const line = raw.replace(/^\uFEFF/, "");
+    const title = line.trim().replace(MARKER, "").trim();
+    if (!title) continue;
+    const indent = line.length - line.trimStart().length;
+    const bullet = BULLET.test(line.trimStart());
+    const last = tasks[tasks.length - 1];
+    if (last && (indent > last.indent || (bullet && !last.bullet))) last.steps.push(title);
+    else tasks.push({ title, steps: [], indent, bullet });
+  }
+  return tasks.map(({ title, steps }) => ({ title, steps }));
 }
 // ==DATA END==
 
@@ -1008,16 +1025,22 @@ function tasksInView() {
 }
 
 // ---------- actions ----------
-function addTask(title) {
+// A new task for the current view, with steps if given. addTask saves it; the paste adds several then saves once.
+function newTask(title, stepTitles = []) {
   const t = {
     id: newId(), title, listId: view.type === "list" ? view.id : data.lists[0].id,
-    steps: [], notes: "", due: null, myDay: null, done: false,
+    steps: stepTitles.map((s) => ({ id: newId(), title: s, done: false })),
+    notes: "", due: null, myDay: null, done: false,
     createdAt: new Date().toISOString(), completedAt: null,
   };
   if (view.type === "myday") t.myDay = today();
   if (view.type === "planned") t.due = today();
   if (view.type === "tag" && !tagsOf(title).includes(view.tag)) t.title += " #" + view.tag;
   data.tasks.push(t);
+  return t;
+}
+function addTask(title) {
+  newTask(title);
   save(); render();
 }
 
@@ -1282,6 +1305,15 @@ $("addTask").onsubmit = (e) => {
   const title = input.value.trim();
   if (title) addTask(title);
   input.value = "";
+};
+// Pasting several lines (such as a Copilot list of tasks) adds one task per line,
+// with dash lines under a task as its steps. One line pastes into the box as usual.
+$("addTask").elements[0].onpaste = (e) => {
+  const text = e.clipboardData.getData("text/plain");
+  if (stepLines(text).length < 2) return;
+  e.preventDefault();
+  for (const t of taskLines(text)) newTask(t.title, t.steps);
+  save(); render();
 };
 
 $("newList").onsubmit = (e) => {
