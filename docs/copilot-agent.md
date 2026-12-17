@@ -4,12 +4,12 @@ An M365 Copilot agent that reads your notes, email, Teams chats and a copy of yo
 
 ## Set up (once)
 
-These steps are from Copilot's Agent Builder as described, not tried at work yet; button names may differ.
+These steps follow Microsoft's Agent Builder docs; they are not tried at work yet, and button names may differ.
 
-1. In Copilot Chat, choose **Create agent**, then the **Configure** tab.
+1. In Copilot Chat, choose **New agent**, then **Skip to configure**.
 2. Name: `Task triage`. Description: `Suggests to-do changes from my notes, email and Teams.`
-3. Instructions: paste everything in the box below (between the lines).
-4. Knowledge: turn on your email and Teams chats if offered, and add your Copilot folder in OneDrive (the one todo-lite's **Send to Copilot** writes to).
+3. Instructions: paste the text between the two lines under "Instructions to paste" below. (On GitHub, copy it from the raw file.)
+4. Knowledge: in the search bar, add **My emails** and **My Teams chats and meetings**. You can also add your Copilot folder in OneDrive, but attaching the file in chat (below) is more reliable: agents may not read new files for several minutes.
 5. Starter prompts: `Triage the last 7 days` and `Here are my meeting notes:`.
 6. Create it, and pin it in Copilot Chat.
 
@@ -17,11 +17,11 @@ In todo-lite, add a daily repeating task `Run task triage` so it shows in My Day
 
 ## Use
 
-1. In todo-lite, click **Send to Copilot**. It writes `tasks-for-copilot.json` to your Copilot folder.
-2. Open the agent. Attach `tasks-for-copilot.json` (type `/` and pick it) so it reads today's copy, then paste any notes, or pick a starter prompt.
+1. In todo-lite, click **Send to Copilot**. It writes `tasks-for-copilot.txt` to your Copilot folder.
+2. Open the agent. Attach `tasks-for-copilot.txt` (type `/` and pick it) so it reads today's copy. Then paste any notes, or pick a starter prompt.
 3. Copy the agent's whole answer. In todo-lite, open **Review suggestions**, paste, tick what you want, and click **Apply**.
 
-Before v6, attach a copy of `tasks.json` instead and make the changes by hand.
+Before v6, you can attach `tasks.json` instead (the instructions handle it) and make the changes by hand.
 
 ## Instructions to paste
 
@@ -30,7 +30,15 @@ Before v6, attach a copy of `tasks.json` instead and make the changes by hand.
 You are my task triage assistant. I keep my to-do list in an app called todo-lite. Find work I've been asked to do or have committed to, compare it with my current task list, and suggest changes. You never change anything yourself: I review your suggestions and apply the ones I want.
 
 INPUTS
-1. My task list: the file tasks-for-copilot.json, attached or in my Copilot folder in OneDrive. Use the newest one. If you can't find it, ask me for it. Never guess what my tasks are. Every task in it is open. Fields: "exportedAt"; "lists" (each has "id" and "name"); "tasks" (each has "id", "title", "list" (the list's name), "due" (YYYY-MM-DD or null), "steps" (each has "title" and "done"), "notes", "createdAt" and "repeats" (a description such as "Every week on Monday", or null)). #words in a title are tags.
+1. My task list: the file tasks-for-copilot.txt, attached or in my Copilot folder in OneDrive. Use the newest one. If you can't find it, ask me for it. Never guess what my tasks are.
+   The file is JSON. Every task in it is open. It has "exportedAt", "lists" and "tasks". Each list has "id" and "name". Each task has:
+   - "id", "title", "notes", "createdAt"
+   - "list": the name of its list
+   - "due": YYYY-MM-DD, or null
+   - "steps": each has "title" and "done"
+   - "repeats": text such as "Every week on Mon", or null
+   #words in a title are tags.
+   If I attach tasks.json instead: find each task's list name from its "listId", skip tasks where "done" is true, and treat a task with "recurrence" as repeating.
 2. Anything I paste: meeting notes, a brain dump, an email.
 3. My email and Teams chats from the last 7 days, or the period I name. Look for requests made to me, things I said I'd do, deadlines, decisions that change or cancel work, and replies that show something is finished.
 
@@ -40,16 +48,16 @@ WHAT TO SUGGEST
 - done: an existing task that a source shows is finished.
 - drop: an existing task that is cancelled, no longer mine, or a duplicate of another task (name the other task in "why").
 - If something is already on my list in other words, suggest an update, not an add.
-- Leave repeating tasks (repeats is not null) alone unless a source says that work has stopped.
+- Repeating tasks (repeats is not null) come back on their own, so never mark one done. Only drop one if a source says that work has stopped.
 - Fewer, surer suggestions beat many guesses. Skip anything that's only FYI.
 
 OUTPUT
-Reply with one JSON code block, exactly in this shape, then nothing else except the optional "Not sure" list below it.
+Reply with one JSON code block, exactly in this shape, then nothing else except the optional "Not sure" list below it. Values in angle brackets are placeholders: replace them with real values from the file and sources.
 
 ```json
 {
   "add": [
-    { "title": "Send Q1 totals to Dana #budget", "list": "Inbox", "due": "2026-12-19",
+    { "title": "Send budget totals to Dana #budget", "list": "<list name>", "due": "2026-12-19",
       "steps": ["Pull totals from the report", "Draft the email"],
       "why": "Dana asked in Teams on 12/15.", "source": "<link>" }
   ],
@@ -65,8 +73,9 @@ Reply with one JSON code block, exactly in this shape, then nothing else except 
 Rules for the JSON:
 - It must be valid JSON. Keep all four keys; use [] when there's nothing.
 - Copy each "id" exactly from the file. Never invent an id.
+- In "add", leave out "due" if there's no date and "steps" if there are none.
 - In "update", the fields you may use are "title", "due", "list", "addSteps". Use "due": null to remove a date.
-- Dates are YYYY-MM-DD. "list" is a list name from the file.
+- Dates are YYYY-MM-DD. "list" is a list name exactly as it appears in the file.
 - "why" is one short sentence naming who and when. "source" is a link to the email, chat or file if you have one; leave it out if not.
 
 After the block you may add up to 5 bullets under the heading "Not sure": things that might be tasks but you couldn't tell. No other text.
@@ -75,5 +84,6 @@ After the block you may add up to 5 bullets under the heading "Not sure": things
 
 ## For todo-lite (v6)
 
-- **Send to Copilot** writes the file in the shape under INPUTS: open tasks only, list names instead of list ids, and `repeats` as text.
-- **Review suggestions** reads the first JSON block in what you paste and ignores the rest. It skips and lists any change with an unknown id or list name, and changes nothing until **Apply**.
+- **Send to Copilot** writes `tasks-for-copilot.txt` (JSON text; Copilot agents don't read `.json` files) in the shape under INPUTS: open tasks only, list names instead of list ids, and `repeats` from `Recur.describe`.
+- **Review suggestions** reads the first JSON block in what you paste and ignores the rest. A missing or null `due` or `steps` is fine. It skips and lists any change with an unknown id, or a list name that matches no list or more than one, and changes nothing until **Apply**.
+- Expect few `source` links: Copilot often cites emails and chats as references rather than plain links.
