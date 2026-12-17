@@ -390,7 +390,7 @@ function listIdOrFirst(lists, listId) {
 // ("-", "*", "•", "1.", "2)") and checkbox ("[ ]") removed.
 function stepLines(text) {
   return text.split(/\r\n|\r|\n/)
-    .map((s) => s.trim().replace(/^(?:[-*•–+]\s+|\d{1,2}[.)]\s+)?(?:\[[ xX]\]\s+)?/, "").trim())
+    .map((s) => s.trim().replace(/^(?:(?:[-*•–+]|\d{1,2}[.)])(?=\s|$))?\s*(?:\[[ xX]\](?=\s|$))?/, "").trim())
     .filter(Boolean);
 }
 // ==DATA END==

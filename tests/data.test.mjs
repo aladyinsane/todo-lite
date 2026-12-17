@@ -58,6 +58,10 @@ test("steps: numbers and dashes inside a title are kept", () => {
   ]);
 });
 
+test("steps: a line that is only a marker is skipped", () => {
+  assert.deepEqual(stepLines("Call Dana\n-\n*\n1.\n- [ ]\n[ ]\n\t- x"), ["Call Dana", "x"]);
+});
+
 test("steps: one line stays one step, empty text gives none", () => {
   assert.deepEqual(stepLines("Call Dana"), ["Call Dana"]);
   assert.deepEqual(stepLines("\n  \n"), []);

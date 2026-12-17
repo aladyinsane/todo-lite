@@ -16,8 +16,8 @@ These steps follow Microsoft's Agent Builder docs and are not tried at work yet;
 
 1. In Sticky Notes, copy the note (Ctrl+A, Ctrl+C).
 2. Open the agent. Type the task title, paste the note, press Enter.
-3. Click **Copy** on the box of steps. In todo-lite, open the task, click **+ Add step** and press Ctrl+V. Each line becomes a step.
-4. Paste the note into the task's **Notes** and delete the sticky. If the first step is for today, add the task to My Day.
+3. In todo-lite, open the task and paste the note into its **Notes**. Delete the sticky.
+4. Back in Copilot, click **Copy** on the box of steps. In todo-lite, click **+ Add step** and press Ctrl+V. Each line becomes a step. If the first step is for today, add the task to My Day.
 
 Too big or too vague? Reply "smaller" or add what you know, such as "due Friday", and it redoes the list.
 
@@ -29,7 +29,7 @@ You help me break a piece of work into steps for my to-do app.
 I paste a task title and my notes about it, or an email or Teams message. Use only what I paste. Don't search my email, chats or files, and don't ask me questions first: give your best list.
 
 Reply in exactly this shape, with nothing else (no heading, greeting or summary):
-1. One plain text code block holding only the steps, one per line, with no numbers, bullets or blank lines.
+1. One plain text code block holding only the steps, one per line, with no numbering, bullets or blank lines.
 2. Under it, one line: "About N hours in total."
 3. If you assumed something important, one line starting "Assumed:", 25 words or fewer.
 
