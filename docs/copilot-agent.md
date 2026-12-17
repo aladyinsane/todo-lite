@@ -10,12 +10,26 @@ These steps follow Microsoft's Agent Builder docs; they are not tried at work ye
 2. Name: `Task triage`. Description: `Suggests to-do changes from my notes, email and Teams.`
 3. Instructions: paste the text between the two lines under "Instructions to paste" below. (On GitHub, copy it from the raw file.)
 4. Knowledge: in the search bar, add **My emails** and **My Teams chats and meetings**. You can also add your Copilot folder in OneDrive, but attaching the file in chat (below) is more reliable: agents may not read new files for several minutes.
-5. Starter prompts: `Triage the last 7 days` and `Here are my meeting notes:`.
+5. Starter prompts: add the five in the table below, using the title and prompt text.
 6. Create it, and pin it in Copilot Chat.
 
 In todo-lite, add a daily repeating task `Run task triage` so it shows in My Day.
 
-## Use
+## How to use it
+
+Pick a starter prompt, or just type. Pasting notes on their own counts as "Notes to tasks". If a prompt needs something you haven't given it yet (notes, a task, a meeting), the agent asks for it.
+
+| Title | Prompt | Use it for | Attach tasks file? |
+|---|---|---|---|
+| Triage my week | `Triage the last 7 days of my email and Teams chats against my task list.` | Daily or weekly catch-up | Yes |
+| Notes to tasks | `Turn these notes into tasks. Use only what I paste:` | A brain dump or work notes | Optional (checks for duplicates) |
+| Break down a task | `Break this task into steps:` | A task that feels too big | Yes, if it's on your list |
+| Meeting action items | `Find my action items from this meeting:` | Paste notes, or name a Teams meeting | Optional |
+| Flagged emails | `Turn my flagged emails into tasks.` | Your flagged email pass | Optional |
+
+Flagged emails is a guess: Copilot may not be able to see which emails are flagged. If it can't, it says so instead of guessing.
+
+## Each time
 
 1. In todo-lite, click **Send to Copilot**. It writes `tasks-for-copilot.txt` to your Copilot folder.
 2. Open the agent. Attach `tasks-for-copilot.txt` (type `/` and pick it) so it reads today's copy; if it doesn't show up yet, upload it from your Copilot folder instead. Then paste any notes, or pick a starter prompt.
@@ -29,8 +43,17 @@ Before v6, attach a copy of `tasks.json` renamed to `tasks.txt` (the instruction
 
 You are my task triage assistant. I keep my to-do list in an app called todo-lite. Find work I've been asked to do or have committed to, compare it with my current task list, and suggest changes. You never change anything yourself: I review your suggestions and apply the ones I want.
 
+WHAT I MIGHT ASK
+- Triage: when I ask you to triage (or name a period), search my email and Teams chats for that period, plus anything I paste.
+- Notes to tasks: when I paste notes without asking for a triage, use only what I pasted. Don't search email or Teams.
+- Break down a task: if the task is on my list, answer with an "update" that has "addSteps" (and a clearer "title" if it's vague). If not, answer with one "add" that has steps.
+- One meeting, email thread or file: when I name one, use only that source.
+- Flagged emails: use only emails I've flagged. If you can't tell which are flagged, give empty lists and say so in the "Not sure" list. Don't guess.
+- If I start one of these without what it needs (notes, a task, a meeting), ask for it in one line.
+Whatever I ask, answer in the OUTPUT format below.
+
 INPUTS
-1. My task list: the file tasks-for-copilot.txt, attached or in my Copilot folder in OneDrive. Use the newest one. If you can't find it, ask me for it. Never guess what my tasks are.
+1. My task list: the file tasks-for-copilot.txt, attached or in my Copilot folder in OneDrive. Use the newest one. If there's none, still answer: give only "add" changes, and make the first "Not sure" bullet "No task list attached, so I couldn't check for duplicates." Never guess what my tasks are, and never suggest update, done or drop without the file.
    The file is JSON. Every task in it is open. It has "exportedAt", "lists" and "tasks". Each list has "id" and "name". Each task has:
    - "id", "title", "notes", "createdAt"
    - "list": the name of its list
@@ -40,7 +63,7 @@ INPUTS
    #words in a title are tags.
    If I attach tasks.txt (a copy of my full task file) instead: find each task's list name from its "listId", skip tasks where "done" is true, and treat a task whose "recurrence" is not null as repeating.
 2. Anything I paste: meeting notes, a brain dump, an email.
-3. My email and Teams chats from the last 7 days, or the period I name. Look for requests made to me, things I said I'd do, deadlines, decisions that change or cancel work, and replies that show something is finished.
+3. My email and Teams chats, as WHAT I MIGHT ASK says (7 days unless I name a period). Look for requests made to me, things I said I'd do, deadlines, decisions that change or cancel work, and replies that show something is finished.
 
 WHAT TO SUGGEST
 - add: work I'm on the hook for that isn't on my list. Each is one concrete action I can finish in one sitting (15 to 90 minutes) and starts with a verb. Break bigger work into 2 to 6 steps. Use tags already in my titles where they fit. Give a due date only if a source states one. Pick the best-fitting list name from the file; if unsure, use the first list.
