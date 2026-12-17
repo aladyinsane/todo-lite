@@ -6,16 +6,23 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Merge PR #6: v5 fixes the six small qa-peer findings from rounds 2, 5 and 6 (archive year by local date, Esc out of search closes the detail pane, backup prune message, conflict wording, status line under message screens, a task whose list is gone shows in the first list). Fresh qa-peer passed. Check: in the PR's `tasks.html`, search, open a task from another list, press Esc: the detail pane closes, and the sidebar says v5. After the merge, copy `tasks.html` to work.
+- Copy `tasks.html` to work to get v5 (PR #6, merged). Check: the bottom of the sidebar says v5.
 
 ## In progress
 
+Plan: a Copilot agent that reads my notes, email, Teams chats and a copy of my tasks, then suggests changes that I review and apply in todo-lite. Copilot never writes `tasks.json`; todo-lite stays its only writer. Output comes back by paste for now; Cowork or Copilot Projects may automate that later.
+
+1. Write `docs/copilot-agent.md`: instructions to paste into Agent Builder at work. The agent takes my pasted notes, searches my email and Teams chats from the last 7 days, compares them with `tasks-for-copilot.json`, and answers with one JSON block of changes: `add` (title with #tags, list name, due, steps), `update` (by task `id`: new title, due, list, steps to add), `done` (by `id`) and `drop` (by `id`). Each change has a `why` and, where there is one, a source link. The doc also says how to set the agent up. Check: read it; it fits on a screen or two and the format makes sense to you.
+2. Build v6 of todo-lite (one PR, then a fresh qa-peer). (a) Backups always go to `.\backups` next to `tasks.json`. (b) The "Choose backup folder" control becomes "Choose Copilot folder" (pick a OneDrive folder). The old backup-folder choice is ignored, not reused. (c) A "Send to Copilot" button writes `tasks-for-copilot.json` there: a copy of the open tasks and list names, with ids. (d) A "Review suggestions" screen: paste the agent's JSON, see each change with its reason, tick the ones you want, click Apply. Unknown ids and bad JSON are listed and skipped; nothing changes until Apply. Check: in `tasks.html?test`, paste a sample changes block, apply two of four changes, and see only those two happen. README updated.
+3. Set it up at work (yours, after step 2 merges): copy `tasks.html`, choose the Copilot folder, create the agent from `docs/copilot-agent.md`, and add a daily repeating task "Run task triage". Check: one real run, from Send to Copilot to Apply.
+
 ## Ready
 
-- After PR #6 merges, fix the three small nits its qa-peer found, in one PR. If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). The backup-folder error in `chooseBackupFolder` can replace a message screen's status line (a narrow race; the status is fixed when the screen goes). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
+- Fix the three small nits PR #6's qa-peer found, in one PR. (The second one is in the folder picker that v6 changes, so it may be easiest to fold into v6.) If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). The backup-folder error in `chooseBackupFolder` can replace a message screen's status line (a narrow race; the status is fixed when the screen goes). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
 
 ## Done
 
+- 2026-12-15: v5 merged (PR #6, 3e333df, merged by Lauren): six small qa-peer fixes. Branch and worktree deleted 2026-12-16.
 - 2026-12-14: Round 4 merged as v4 (PR #5, b3c8e9c, Lauren: "Yes go ahead"): long titles wrap in the detail pane, drag a task onto a sidebar list to move it, "v4 · 2026-12-14" at the bottom of the sidebar. Copy `tasks.html` to work to get it. qa-peer passed it; the nit 1 fix (393d442) passed a second qa-peer. Nit 2 left as is: a short mouse drag on a row no longer selects it. Branch and worktree deleted.
 - 2026-12-13: Round 3 merged (PR #4, 45a283b, Lauren: "looks good. please merge"): due and overdue tasks in My Day (removable for today), editable steps, list reorder, resizable detail pane, tab icon. qa-peer passed each part; the last label tweak (33a4b64) was not re-checked. Branch and worktree deleted.
 - 2026-12-12: Moved to a local folder at work with a OneDrive backup folder (Lauren: "smooth enough").
