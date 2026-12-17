@@ -2,23 +2,28 @@ Tier: Active
 
 # todo-lite: status
 
-A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to OneDrive. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration yet; reminders left out.
+A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to OneDrive. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent (planned, v6).
 
 ## Waiting on Lauren
 
-- Run a planning session on what help I need and how todo-lite and Copilot fit in (prompt given in chat 2026-12-16). The Copilot agent work is paused until then.
+- OK the v6 steps under In progress, or change them. Nothing is built yet.
 
 ## In progress
 
-- Nothing right now.
+- Build v6 in one PR, after Lauren's OK. Steps, each with a check:
+  1. Paste to steps: pasting several lines into "Add step" makes one step per line, with leading `-`, `*` or `1.` removed and blank lines skipped. One line works as now. Check: paste a 4-line list, get 4 steps.
+  2. Rewrite `docs/copilot-agent.md` short: Agent Builder setup with no knowledge sources, and instructions that turn a pasted task title and sticky note into a first step of 30 minutes or less, then 2 to 6 steps, one per line, verb first, ready to paste; then one question to ask the requester. Check: fits one screen.
+  3. Remove `docs/copilot-prompts.md`: its three tasks.json prompts need an upload and won't be used; the notes prompt moves into the agent. Check: nothing links to it.
+  4. After merge, at work (Lauren): copy `tasks.html`, build the agent, try it on one real sticky note. Check: steps land in the task in under 3 minutes.
 
 ## Ready
 
-- Pick the Copilot agent work back up only if the planning session keeps it. PR #7 (`docs/copilot-agent.md`) is open and passed qa-peer, not merged. Ideas not yet agreed: Send to Copilot copies a compact task list to the clipboard (no files, no Copilot folder; Copilot's message limit is 18,000 characters per Microsoft, as low as 8,000 per user reports), three starter prompts, drop the pre-v6 `tasks.txt` path. v6 was next: backups always in `.\backups` and a Review suggestions screen.
-- Fix the two small nits PR #6's qa-peer found, in one PR (a third went into v6). If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
+- Decide whether backups should always go in `.\backups`. It was planned for v6 before the 2026-12-16 replan and never built.
+- Fix the two small nits PR #6's qa-peer found, in one PR (a third was planned for v6 and never built; which one isn't recorded). If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
 
 ## Done
 
+- 2026-12-16: Planning session done. Main need: breaking fuzzy meeting work into a first step, and a short daily list. Chose Option 2: a "Break it down" Copilot agent plus paste to steps. Habits (Lauren): My Day plus at most 3 from This Week each morning; only Inbox and flags during the day; full scan weekly; a flag means a quick reply, bigger work becomes a task. PR #7 closed unmerged (more than needed; branch `agent-doc` and its worktree kept for reference). Send to Copilot and Review suggestions dropped.
 - 2026-12-16: v5 in use at work (Lauren).
 - 2026-12-15: v5 merged (PR #6, 3e333df, merged by Lauren): six small qa-peer fixes. Branch and worktree deleted 2026-12-16.
 - 2026-12-14: Round 4 merged as v4 (PR #5, b3c8e9c, Lauren: "Yes go ahead"): long titles wrap in the detail pane, drag a task onto a sidebar list to move it, "v4 · 2026-12-14" at the bottom of the sidebar. Copy `tasks.html` to work to get it. qa-peer passed it; the nit 1 fix (393d442) passed a second qa-peer. Nit 2 left as is: a short mouse drag on a row no longer selects it. Branch and worktree deleted.
