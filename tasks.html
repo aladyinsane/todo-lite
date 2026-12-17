@@ -386,8 +386,8 @@ function archiveYear(completedAt) {
 function listIdOrFirst(lists, listId) {
   return listId != null && lists.some((l) => l.id === listId) ? listId : lists[0].id;
 }
-// Pasted text as step titles: one per line, blank lines skipped, a leading list marker
-// ("-", "*", "•", "1.", "2)") and checkbox ("[ ]") removed.
+// Pasted text as step titles: one per line, a leading list marker ("-", "*", "•", "1.", "2)")
+// and checkbox ("[ ]") removed; blank lines and lines that are only a marker skipped.
 function stepLines(text) {
   return text.split(/\r\n|\r|\n/)
     .map((s) => s.trim().replace(/^(?:(?:[-*•–+]|\d{1,2}[.)])(?=\s|$))?\s*(?:\[[ xX]\](?=\s|$))?/, "").trim())
