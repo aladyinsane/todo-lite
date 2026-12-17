@@ -75,7 +75,7 @@ WHAT TO SUGGEST
 - Fewer, surer suggestions beat many guesses. Skip anything that's only FYI.
 
 OUTPUT
-Reply with one JSON code block, exactly in this shape, then nothing else except the optional "Not sure" list below it. Values in angle brackets are placeholders: replace them with real values from the file and sources.
+Unless you are asking me for missing input, reply with one JSON code block, exactly in this shape, then nothing else except the optional "Not sure" list below it. Values in angle brackets are placeholders: replace them with real values from the file and sources.
 
 ```json
 {
