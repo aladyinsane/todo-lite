@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -65,4 +65,29 @@ test("steps: a line that is only a marker is skipped", () => {
 test("steps: one line stays one step, empty text gives none", () => {
   assert.deepEqual(stepLines("Call Dana"), ["Call Dana"]);
   assert.deepEqual(stepLines("\n  \n"), []);
+});
+
+test("tasks: a line with no dash is a task, dash lines below it are its steps", () => {
+  const pasted = "Send Dana the Q1 numbers (by Fri)\r\nDraft the intake dashboard for Sam\r\n- List the 5 measures\r\n- Ask Sam which source\r\n\r\n- Sketch the layout\r\n-\r\nCall Lee";
+  assert.deepEqual(taskLines(pasted), [
+    { title: "Send Dana the Q1 numbers (by Fri)", steps: [] },
+    { title: "Draft the intake dashboard for Sam", steps: ["List the 5 measures", "Ask Sam which source", "Sketch the layout"] },
+    { title: "Call Lee", steps: [] },
+  ]);
+});
+
+test("tasks: a list of bullets is all tasks; indented bullets under one are steps", () => {
+  assert.deepEqual(taskLines("- Email Sam\n- Book room"), [
+    { title: "Email Sam", steps: [] }, { title: "Book room", steps: [] },
+  ]);
+  assert.deepEqual(taskLines("1. Plan offsite\n   - Pick a date\n\t* Book room\n2. Email Sam"), [
+    { title: "Plan offsite", steps: ["Pick a date", "Book room"] },
+    { title: "Email Sam", steps: [] },
+  ]);
+});
+
+test("tasks: titles that start with numbers or dashes stay tasks", () => {
+  assert.deepEqual(taskLines("2026 budget\n-5 degrees check\n1.5 hours of review"), [
+    { title: "2026 budget", steps: [] }, { title: "-5 degrees check", steps: [] }, { title: "1.5 hours of review", steps: [] },
+  ]);
 });
