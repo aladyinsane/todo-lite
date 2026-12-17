@@ -6,14 +6,14 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Say go for v6 step 2 (the short agent doc).
+- Review and merge PR #8 (v6), then do step 4 at work. Steps 1 to 3 are built; a first qa-peer passed with fixes (6e425fb), a second is checking them.
 
 ## In progress
 
-- Build v6 in one PR on branch `v6` (OK'd 2026-12-16; step 1 done, fe4d122). Steps, each with a check:
+- Build v6 in PR #8 on branch `v6` (OK'd 2026-12-16; steps 1 to 3 done). Steps, each with a check:
   1. Done: Paste to steps: pasting several lines into "Add step" makes one step per line, with leading `-`, `*` or `1.` removed and blank lines skipped. One line works as now. Check: paste a 4-line list, get 4 steps.
-  2. Rewrite `docs/copilot-agent.md` short: Agent Builder setup with no knowledge sources, and instructions that turn a pasted task title and sticky note into a first step of 30 minutes or less, then 2 to 6 steps, one per line, verb first, ready to paste; then one question to ask the requester. Check: fits one screen.
-  3. Remove `docs/copilot-prompts.md`: its three tasks.json prompts need an upload and won't be used; the notes prompt moves into the agent. Check: nothing links to it.
+  2. Done: Rewrite `docs/copilot-agent.md` short: Agent Builder setup with no knowledge sources, and instructions that turn a pasted task title and sticky note into a first step of 30 minutes or less, 3 to 7 short steps in a box with a Copy button, verb first; a question for the requester only when the work is unclear, as one of the first two steps; then a rough size in hours. Check: fits one screen.
+  3. Done: Remove `docs/copilot-prompts.md`: its three tasks.json prompts need an upload and won't be used; the notes prompt moves into the agent. Check: nothing links to it.
   4. After merge, at work (Lauren): copy `tasks.html`, build the agent, try it on one real sticky note. Check: steps land in the task in under 3 minutes.
 
 ## Ready
