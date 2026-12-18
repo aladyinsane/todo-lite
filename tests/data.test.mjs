@@ -138,6 +138,9 @@ test("follow-ups: due the next workday, titled without the task's hours or tags"
   assert.equal(followUpTitle("Re: issue #12."), "Follow up: Re: issue. (~15m)");
   assert.equal(followUpTitle("about #q1, budget"), "Follow up: about, budget (~15m)");
   assert.equal(followUpTitle("#q1"), "Follow up: #q1 (~15m)");
+  assert.equal(followUpTitle("(~2h) #q1"), "Follow up: #q1 (~15m)");
+  assert.equal(followUpTitle("(~2h)"), "Follow up: task (~15m)");
+  assert.equal(followUpTitle("#q1 #q2 ."), "Follow up: #q1 #q2 . (~15m)");
 });
 
 test("follow-ups: completing or deleting a task drops its open follow-ups, keeps done ones", () => {

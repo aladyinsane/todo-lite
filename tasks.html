@@ -466,7 +466,8 @@ function nextWorkday(day) {
 // "Follow up: <title>", without the task's own hours or tags, and a 15-minute estimate.
 function followUpTitle(title) {
   const rest = title.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#[\p{L}\p{M}\p{N}_-]+/gu, "$1").replace(/\s+/g, " ").replace(/ ([.,;:!?])/g, "$1").trim();
-  return "Follow up: " + (rest || title.trim()) + " (~15m)";
+  const noHours = title.replace(/\(~[^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  return "Follow up: " + (/[\p{L}\p{N}]/u.test(rest) ? rest : noHours || "task") + " (~15m)";
 }
 // When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
 const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
@@ -1110,7 +1111,10 @@ function addTask(title) {
 function toggleDone(t) {
   t.done = !t.done;
   t.completedAt = t.done ? new Date().toISOString() : null;
-  if (t.done) data.tasks = withoutOpenFollowUps(data.tasks, [t.id]);
+  if (t.done) {
+    data.tasks = withoutOpenFollowUps(data.tasks, [t.id]);
+    if (selectedId && !taskById(selectedId)) selectedId = null;
+  }
   // Completing a repeating task creates the next one (once: unticking and reticking does not make another).
   if (t.done && t.recurrence && !t.nextId) {
     const r = t.recurrence;
@@ -1416,9 +1420,11 @@ $("renameList").onclick = () => {
 $("deleteList").onclick = () => {
   if (data.lists.length === 1) { alert("You need at least one list."); return; }
   const l = listById(view.id);
-  const n = data.tasks.filter((t) => t.listId === l.id).length;
-  if (!confirm(`Delete "${l.name}"` + (n ? ` and its ${n} task(s)?` : "?") + " This cannot be undone.")) return;
-  data.tasks = withoutOpenFollowUps(data.tasks.filter((t) => t.listId !== l.id), data.tasks.filter((t) => t.listId === l.id).map((t) => t.id));
+  const ids = data.tasks.filter((t) => t.listId === l.id).map((t) => t.id);
+  const kept = withoutOpenFollowUps(data.tasks.filter((t) => t.listId !== l.id), ids);
+  const f = data.tasks.length - ids.length - kept.length; // open follow-ups in other lists
+  if (!confirm(`Delete "${l.name}"` + (ids.length ? ` and its ${ids.length} task(s)` : "") + (f ? `, plus ${f} open follow-up(s) in other lists` : "") + "? This cannot be undone.")) return;
+  data.tasks = kept;
   data.lists = data.lists.filter((x) => x !== l);
   save();
   go({ type: "myday" });
