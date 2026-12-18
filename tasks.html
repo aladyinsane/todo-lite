@@ -464,8 +464,10 @@ function nextWorkday(day) {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 }
 // "Follow up: <title>", without the task's own hours or tags, and a 15-minute estimate.
-const followUpTitle = (title) =>
-  "Follow up: " + title.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#\S+/g, "").replace(/\s+/g, " ").trim() + " (~15m)";
+function followUpTitle(title) {
+  const rest = title.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#[\p{L}\p{M}\p{N}_-]+/gu, "$1").replace(/\s+/g, " ").replace(/ ([.,;:!?])/g, "$1").trim();
+  return "Follow up: " + (rest || title.trim()) + " (~15m)";
+}
 // ==DATA END==
 
 // ---------- storage ----------
@@ -1327,7 +1329,7 @@ function renderDetail() {
     b.onclick = () => { selectedId = f.id; render(); };
     return el("li", {}, b);
   }));
-  $("dFollow").hidden = !!t.followUpOf || t.done;
+  $("dFollow").hidden = !!of || t.done;
   $("fCard").hidden = $("fFor").hidden && $("fWrap").hidden && $("dFollow").hidden;
   $("dCreated").textContent = "Created " + new Date(t.createdAt).toLocaleDateString();
 }
@@ -1456,7 +1458,7 @@ $("dMyDay").onclick = () => {
 // Follow up: a new task in This Week (or this task's list), due the next workday. The task itself stays open.
 $("dFollow").onclick = () => {
   const w = sel();
-  const week = data.lists.find((l) => l.name.trim().toLowerCase() === "this week");
+  const week = data.lists.find((l) => l.name.replace(/\s+/g, "").toLowerCase() === "thisweek");
   const f = {
     id: newId(), title: followUpTitle(w.title), listId: week ? week.id : w.listId, steps: [], notes: "",
     due: nextWorkday(today()), myDay: null, done: false, createdAt: new Date().toISOString(), completedAt: null,

@@ -135,4 +135,7 @@ test("follow-ups: due the next workday, titled without the task's hours or tags"
   assert.equal(nextWorkday("2026-12-19"), "2026-12-21"); // Sat to Mon
   assert.equal(nextWorkday("2026-12-31"), "2027-01-01");
   assert.equal(followUpTitle("Get the data from Sam (~3h) #q1"), "Follow up: Get the data from Sam (~15m)");
+  assert.equal(followUpTitle("Re: issue #12."), "Follow up: Re: issue. (~15m)");
+  assert.equal(followUpTitle("about #q1, budget"), "Follow up: about, budget (~15m)");
+  assert.equal(followUpTitle("#q1"), "Follow up: #q1 (~15m)");
 });
