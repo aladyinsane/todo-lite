@@ -465,10 +465,14 @@ function nextWorkday(day) {
 }
 // "Follow up: <title> (~15m) #tags": the task's title and tags, with a 15-minute estimate instead of its hours.
 function followUpTitle(title) {
-  const rest = title.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#[\p{L}\p{M}\p{N}_-]+/gu, "$1").replace(/\s+/g, " ").replace(/ ([.,;:!?])/g, "$1").trim();
-  const tags = [...title.matchAll(/(?:^|\s)(#[\p{L}\p{M}\p{N}_-]+)/gu)].map((m) => m[1]);
+  // Removing one tag or estimate can expose another ("#a#b"), so repeat until nothing changes.
+  let rest = title, prev;
+  do { prev = rest; rest = rest.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#[\p{L}\p{M}\p{N}_-]+/gu, "$1"); } while (rest !== prev);
+  rest = rest.replace(/\s+/g, " ").replace(/ ([.,;:!?])/g, "$1").trim();
+  const tags = new Map(); // one of each tag, case ignored, first spelling kept
+  for (const m of title.matchAll(/(?:^|\s)(#[\p{L}\p{M}\p{N}_-]+)/gu)) if (!tags.has(m[1].toLowerCase())) tags.set(m[1].toLowerCase(), m[1]);
   const name = /[\p{L}\p{N}]/u.test(rest) ? rest : "task";
-  return ["Follow up: " + name + " (~15m)", ...new Set(tags)].join(" ");
+  return ["Follow up: " + name + " (~15m)", ...tags.values()].join(" ");
 }
 // When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
 const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
