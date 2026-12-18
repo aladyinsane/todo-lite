@@ -6,7 +6,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- At work, copy `tasks.html`, build the agent from `docs/copilot-agent.md` and try it on one real meeting's sticky and Teams chat. Check: tasks and steps land in Inbox in under 3 minutes. Tell me what felt slow or wrong.
+- Try the agent's meeting-notes job on one real meeting's sticky and Teams chat (the agent is built at work; its `Task:` job worked well, 2026-12-17). Check: tasks and steps land in Inbox in under 3 minutes. Tell me what felt slow or wrong.
 
 ## In progress
 
