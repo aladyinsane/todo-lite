@@ -10,16 +10,20 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-Nothing.
+- Build v10 (proposed 2026-12-18, waiting for Lauren's OK): simpler, and the app drives the reviews. Steps, each with a check:
+  1. Follow-ups nest under their task. In the task's list, each open follow-up sits indented under it as "↪ Follow up · <date>". In My Day and other lists it shows as "↪ <task>". A follow-up gets a "Done, again in a week" button. Ticking a follow-up never closes its task (as now). Check: in Waiting On, follow-ups sit under their tasks; in My Day, "Done, again in a week" closes the follow-up, makes the next one, and leaves the task open.
+  2. No manual hours. Keep the agent's guesses and the header total. Remove the Hours part of Copy for Copilot and the (~15m) on new follow-ups. Check: Copy for Copilot has two parts; a new follow-up has no hours.
+  3. Backups only in the local `backups` folder next to `tasks.json`; no backup folder to choose or allow. Keep 7 days (now 3; judgment call). Check: the sidebar has no backup folder line; after opening, `backups\tasks-<today>.json` exists.
+  4. Long step titles wrap in the detail pane (v4 wrapped task titles only; steps are still one-line inputs). Check: a long step shows on several lines and still edits in place.
+  5. Docs: rewrite `docs/reviews.md` so each step opens one app view and says what to do there. One-time setup of Inbox, This Week, Waiting On and Later, Inbox on top. Monday ends with the full morning review. Planned shows what's due soon. Waiting On is one line. One line for between meetings. No hours steps. README and the agent doc match. Check: each review fits one screen and every step names the view it opens.
 
 ## Ready
 
-- Make Alt+Up / Alt+Down work on a sidebar list right after clicking it; the click re-renders the sidebar and drops focus, so now it only works after Tab (qa-peer, PR #11).
-- Make long step titles wrap in the detail pane, as task titles do since v4; now they are cut off.
-- Decide whether backups should always go in `.\backups`. It was planned for v6 before the 2026-12-16 replan and never built.
-- Fix the two small nits PR #6's qa-peer found, in one PR (a third was planned for v6 and never built; which one isn't recorded). If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
+Nothing.
 
 ## Done
+
+- 2026-12-18: Friction review (report only). Lauren chose: follow-ups nested under their task, no manual hours, backups only in the local folder, app views drive the reviews (now v10, above). Cut: Alt+Up / Alt+Down focus after a click, the two PR #6 nits, the "always `.\backups`" decision (replaced by v10 step 3).
 
 - 2026-12-18: v9 merged (PR #11, Lauren): follow-ups go in their task's own list; drag tasks (or Alt+Up / Alt+Down) to reorder in a list or My Day, one shared order. qa-peer passed; its fix made. Branch and worktree deleted.
 - 2026-12-18: v8 merged (PR #10, ab94f74, Lauren): My Day keeps tasks until removed or done; `(~3h)` estimates with hours totals; Copy for Copilot (Lauren: the output "is good"); Follow up button (due in a week, same tags, listed under its task with the next date on its row, removed with it); `docs/reviews.md` for the morning and weekly reviews. qa-peer passed each round; its fixes made. Branch and worktree deleted.
