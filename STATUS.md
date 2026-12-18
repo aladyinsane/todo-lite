@@ -10,9 +10,9 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-- Build v9 (proposed 2026-12-18, waiting for Lauren's OK): two fixes. Steps, each with a check:
-  1. Follow up puts the new task in the waiting task's own list (Inbox is the other option). Check: Follow up on a Waiting On task lands in Waiting On.
-  2. Drag a task up or down to reorder it in a list or My Day; Alt+Up / Alt+Down does the same. Check: drag the third task to the top; it stays there after a reload.
+- Build v9 in PR #11 on branch `v9` (OK'd 2026-12-18, same list chosen; built, qa-peer checking): two fixes. Steps, each with a check:
+  1. Done: Follow up puts the new task in the waiting task's own list Check: Follow up on a Waiting On task lands in Waiting On.
+  2. Done: Drag a task up or down to reorder it in a list or My Day; Alt+Up / Alt+Down does the same. Check: drag the third task to the top; it stays there after a reload.
 
 ## Ready
 
