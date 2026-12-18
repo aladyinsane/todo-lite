@@ -463,11 +463,12 @@ function nextWorkday(day) {
   while (t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1);
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 }
-// "Follow up: <title>", without the task's own hours or tags, and a 15-minute estimate.
+// "Follow up: <title> (~15m) #tags": the task's title and tags, with a 15-minute estimate instead of its hours.
 function followUpTitle(title) {
   const rest = title.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#[\p{L}\p{M}\p{N}_-]+/gu, "$1").replace(/\s+/g, " ").replace(/ ([.,;:!?])/g, "$1").trim();
-  const noHours = title.replace(/\(~[^)]*\)/g, "").replace(/\s+/g, " ").trim();
-  return "Follow up: " + (/[\p{L}\p{N}]/u.test(rest) ? rest : noHours || "task") + " (~15m)";
+  const tags = [...title.matchAll(/(?:^|\s)(#[\p{L}\p{M}\p{N}_-]+)/gu)].map((m) => m[1]);
+  const name = /[\p{L}\p{N}]/u.test(rest) ? rest : "task";
+  return ["Follow up: " + name + " (~15m)", ...new Set(tags)].join(" ");
 }
 // When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
 const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));

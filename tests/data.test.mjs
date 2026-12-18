@@ -134,13 +134,13 @@ test("follow-ups: due the next workday, titled without the task's hours or tags"
   assert.equal(nextWorkday("2026-12-18"), "2026-12-21"); // Fri to Mon
   assert.equal(nextWorkday("2026-12-19"), "2026-12-21"); // Sat to Mon
   assert.equal(nextWorkday("2026-12-31"), "2027-01-01");
-  assert.equal(followUpTitle("Get the data from Sam (~3h) #q1"), "Follow up: Get the data from Sam (~15m)");
-  assert.equal(followUpTitle("Re: issue #12."), "Follow up: Re: issue. (~15m)");
-  assert.equal(followUpTitle("about #q1, budget"), "Follow up: about, budget (~15m)");
-  assert.equal(followUpTitle("#q1"), "Follow up: #q1 (~15m)");
-  assert.equal(followUpTitle("(~2h) #q1"), "Follow up: #q1 (~15m)");
+  assert.equal(followUpTitle("Get the data from Sam (~3h) #q1"), "Follow up: Get the data from Sam (~15m) #q1");
+  assert.equal(followUpTitle("Re: issue #12."), "Follow up: Re: issue. (~15m) #12");
+  assert.equal(followUpTitle("about #q1, budget"), "Follow up: about, budget (~15m) #q1");
+  assert.equal(followUpTitle("#q1"), "Follow up: task (~15m) #q1");
+  assert.equal(followUpTitle("(~2h) #q1"), "Follow up: task (~15m) #q1");
   assert.equal(followUpTitle("(~2h)"), "Follow up: task (~15m)");
-  assert.equal(followUpTitle("#q1 #q2 ."), "Follow up: #q1 #q2 . (~15m)");
+  assert.equal(followUpTitle("Ask #a Sam #b #a"), "Follow up: Ask Sam (~15m) #a #b");
 });
 
 test("follow-ups: completing or deleting a task drops its open follow-ups, keeps done ones", () => {
