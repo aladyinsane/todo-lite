@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -127,4 +127,12 @@ test("copy for Copilot: prompt, then open tasks by list with steps, due date and
     "My tasks on 2026-12-18:", "", "## Inbox", "- Email Dana", "  Note: " + "x".repeat(200) + "...",
     "", "## This Week", "- Draft dashboard (~3h) [due 2026-12-19]", "  - [x] List measures", "  - [ ] Sketch", "  Note: Sam wants 5 measures",
   ].join("\n"));
+});
+
+test("follow-ups: due the next workday, titled without the task's hours or tags", () => {
+  assert.equal(nextWorkday("2026-12-17"), "2026-12-18"); // Thu to Fri
+  assert.equal(nextWorkday("2026-12-18"), "2026-12-21"); // Fri to Mon
+  assert.equal(nextWorkday("2026-12-19"), "2026-12-21"); // Sat to Mon
+  assert.equal(nextWorkday("2026-12-31"), "2027-01-01");
+  assert.equal(followUpTitle("Get the data from Sam (~3h) #q1"), "Follow up: Get the data from Sam (~15m)");
 });

@@ -48,6 +48,9 @@
   #newList input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #newList input::placeholder { color: var(--accent); }
   #copyLine { margin-top: auto; padding: 6px 16px; }
+  #fFor .linkBtn, #fList .linkBtn { color: var(--accent); text-align: left; padding: 2px 4px; }
+  #fList { list-style: none; margin: 4px 0 8px; padding: 0; }
+  #fList .done { text-decoration: line-through; }
   #copyLine .linkBtn { font-size: 12px; color: var(--accent); }
   #fileStatus { padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
   #fileStatus.error { color: var(--danger); }
@@ -177,6 +180,11 @@
       <form id="addStep"><input placeholder="+ Add step" aria-label="Add step"></form>
     </div>
     <div class="card"><button class="wide" id="dMyDay"></button></div>
+    <div class="card" id="fCard">
+      <div id="fFor">For: <button class="linkBtn" id="fForBtn"></button></div>
+      <div id="fWrap"><label>Follow-ups</label><ul id="fList"></ul></div>
+      <button class="wide" id="dFollow">↪ Follow up</button>
+    </div>
     <div class="card">
       <label for="dDue">Due date</label>
       <div class="row"><input type="date" id="dDue"><button class="linkBtn" id="dDueClear">Clear</button></div>
@@ -448,6 +456,16 @@ function copilotText(lists, tasks, date) {
   }
   return out.join("\n");
 }
+// The next Monday to Friday after a "YYYY-MM-DD" date.
+function nextWorkday(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const t = new Date(y, m - 1, d + 1);
+  while (t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+// "Follow up: <title>", without the task's own hours or tags, and a 15-minute estimate.
+const followUpTitle = (title) =>
+  "Follow up: " + title.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#\S+/g, "").replace(/\s+/g, " ").trim() + " (~15m)";
 // ==DATA END==
 
 // ---------- storage ----------
@@ -1298,6 +1316,19 @@ function renderDetail() {
   if ($("rForm").dataset.task !== t.id) $("rForm").hidden = true;
   $("dList").replaceChildren(...data.lists.map((l) => el("option", { value: l.id, textContent: l.name, selected: l.id === t.listId })));
   if (document.activeElement !== $("dNotes")) $("dNotes").value = t.notes;
+  // Follow-ups: a follow-up links back to its task; a task lists its follow-ups.
+  const of = t.followUpOf && taskById(t.followUpOf);
+  const fups = data.tasks.filter((f) => f.followUpOf === t.id);
+  $("fFor").hidden = !of;
+  if (of) { $("fForBtn").textContent = of.title; $("fForBtn").onclick = () => { selectedId = of.id; render(); }; }
+  $("fWrap").hidden = !fups.length;
+  $("fList").replaceChildren(...fups.map((f) => {
+    const b = el("button", { className: "linkBtn" + (f.done ? " done" : ""), textContent: (f.done ? "✓ " : "") + f.title + (f.due && !f.done ? " · due " + fmtDate(f.due) : "") });
+    b.onclick = () => { selectedId = f.id; render(); };
+    return el("li", {}, b);
+  }));
+  $("dFollow").hidden = !!t.followUpOf || t.done;
+  $("fCard").hidden = $("fFor").hidden && $("fWrap").hidden && $("dFollow").hidden;
   $("dCreated").textContent = "Created " + new Date(t.createdAt).toLocaleDateString();
 }
 
@@ -1421,6 +1452,19 @@ $("dMyDay").onclick = () => {
   const t = sel();
   if (inMyDay(t)) update(t, { myDay: null, myDayOff: dueNow(t) ? today() : t.myDayOff ?? null }); // off for today
   else update(t, { myDay: today(), myDayOff: null });
+};
+// Follow up: a new task in This Week (or this task's list), due the next workday. The task itself stays open.
+$("dFollow").onclick = () => {
+  const w = sel();
+  const week = data.lists.find((l) => l.name.trim().toLowerCase() === "this week");
+  const f = {
+    id: newId(), title: followUpTitle(w.title), listId: week ? week.id : w.listId, steps: [], notes: "",
+    due: nextWorkday(today()), myDay: null, done: false, createdAt: new Date().toISOString(), completedAt: null,
+    followUpOf: w.id,
+  };
+  data.tasks.push(f);
+  selectedId = f.id;
+  save(); render();
 };
 $("dDue").onchange = () => update(sel(), { due: $("dDue").value || null, myDayOff: null }); // a new due date undoes "off for today"
 $("dDueClear").onclick = () => update(sel(), { due: null, myDayOff: null });

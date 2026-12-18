@@ -20,7 +20,7 @@ Two short reviews keep the lists honest so you don't have to scan them all day. 
 3. Update: complete, change or move the tasks it names.
 4. Hours: add its guesses to the titles that have none, such as (~2h).
 5. Do steps 1 and 3 of the morning review.
-6. Waiting On: chase anything that's late.
+6. Waiting On: for anything late, open it and click Follow up. Change the date if needed.
 7. Later: move what's due soon to This Week. Delete what no longer matters.
 8. This Week: if the hours in the header don't fit the week, move some to Later or tell someone.
 ```
