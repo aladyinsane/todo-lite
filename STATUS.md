@@ -6,16 +6,17 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Copy `tasks.html` to work, set up the two Outlook review events from `docs/reviews.md`, and try them for a week.
+- Merge PR #11 (v9). Then copy `tasks.html` to work, set up the two Outlook review events from `docs/reviews.md`, and try them for a week.
 
 ## In progress
 
-- Build v9 in PR #11 on branch `v9` (OK'd 2026-12-18, same list chosen; built, qa-peer checking): two fixes. Steps, each with a check:
+- Build v9 in PR #11 on branch `v9` (OK'd 2026-12-18, same list chosen; built, qa-peer passed, its fix pushed): two fixes. Steps, each with a check:
   1. Done: Follow up puts the new task in the waiting task's own list Check: Follow up on a Waiting On task lands in Waiting On.
   2. Done: Drag a task up or down to reorder it in a list or My Day; Alt+Up / Alt+Down does the same. Check: drag the third task to the top; it stays there after a reload.
 
 ## Ready
 
+- Make Alt+Up / Alt+Down work on a sidebar list right after clicking it; the click re-renders the sidebar and drops focus, so now it only works after Tab (qa-peer, PR #11).
 - Make long step titles wrap in the detail pane, as task titles do since v4; now they are cut off.
 - Decide whether backups should always go in `.\backups`. It was planned for v6 before the 2026-12-16 replan and never built.
 - Fix the two small nits PR #6's qa-peer found, in one PR (a third was planned for v6 and never built; which one isn't recorded). If the first save after "Start a new task list" fails, the page has already made an empty tasks.json, so the retry shows the "appeared" screen about the page's own file (before v5 it said "unsaved edits"; both are wrong). `tests/data.test.mjs` checks the archive year only in a time zone behind UTC; add one ahead of it, such as Tokyo.
