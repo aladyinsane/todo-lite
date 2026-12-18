@@ -74,6 +74,8 @@
   .task { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; margin: 3px 0; background: var(--card); border-radius: 6px; cursor: pointer; }
   .task:hover { background: var(--hover); }
   .task.selected { background: var(--accentBg); }
+  .task.dropBefore { box-shadow: inset 0 2px 0 var(--accent); }
+  .task.dropAfter { box-shadow: inset 0 -2px 0 var(--accent); }
   .check { flex: none; width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--muted); border-radius: 50%; background: transparent; padding: 0; color: var(--bg); font-size: 11px; line-height: 15px; }
   .check:hover { border-color: var(--accent); }
   .check.on { background: var(--accent); border-color: var(--accent); }
@@ -242,7 +244,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v8 · 2026-12-18";
+const VERSION = "v9 · 2026-12-18";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -485,6 +487,14 @@ function nextFollowUp(tasks, id) {
 }
 // When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
 const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
+// Moves task `id` to just before (or after) task `targetId`. One order serves every view, so My Day and the lists stay in step.
+function moveTask(tasks, id, targetId, after) {
+  const from = tasks.findIndex((t) => t.id === id);
+  if (from < 0 || id === targetId || !tasks.some((t) => t.id === targetId)) return tasks;
+  const rest = tasks.filter((t) => t.id !== id);
+  const to = rest.findIndex((t) => t.id === targetId);
+  return [...rest.slice(0, after ? to + 1 : to), tasks[from], ...rest.slice(after ? to + 1 : to)];
+}
 // ==DATA END==
 
 // ---------- storage ----------
@@ -1173,6 +1183,14 @@ function moveList(id, targetId, after) {
   save(); render();
 }
 
+function reorderTask(id, targetId, after) {
+  if (readOnly) return;
+  const next = moveTask(data.tasks, id, targetId, after);
+  if (next === data.tasks) return; // nothing moved
+  data.tasks = next;
+  save(); render();
+}
+
 function renderNav() {
   const open = data.tasks.filter((t) => !t.done);
   $("smartNav").replaceChildren(
@@ -1264,11 +1282,41 @@ function taskRow(t, showList = view.type !== "list") {
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
   const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
     check, el("div", { className: "body" }, el("div", { className: "title" }, titleNode(t.title)), meta));
-  li.onclick = () => { selectedId = t.id; render(); };
+  // render() rebuilds the rows, so put focus back on this one; then Alt+Up / Alt+Down work right after a click.
+  li.onclick = () => { selectedId = t.id; render(); if (li.tabIndex === 0) document.querySelector(`#openTasks li[data-id="${t.id}"]`)?.focus(); };
+  li.dataset.id = t.id;
   // Drag a task onto a list in the sidebar to move it there.
   li.draggable = true;
   li.ondragstart = (e) => { dragTaskId = t.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.title); };
   li.ondragend = () => { dragTaskId = null; clearDropMarks(); };
+  // In a list or My Day, drag an open task up or down to reorder; Alt+Up / Alt+Down does the same.
+  if (!t.done && (view.type === "list" || view.type === "myday")) {
+    li.tabIndex = 0;
+    li.ondragover = (e) => {
+      const d = dragTaskId && taskById(dragTaskId);
+      if (!d || d.id === t.id || d.done) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const after = e.clientY - li.getBoundingClientRect().top > li.offsetHeight / 2;
+      li.classList.toggle("dropAfter", after);
+      li.classList.toggle("dropBefore", !after);
+    };
+    li.ondragleave = () => li.classList.remove("dropBefore", "dropAfter");
+    li.ondrop = (e) => {
+      e.preventDefault();
+      const after = li.classList.contains("dropAfter"), id = dragTaskId;
+      dragTaskId = null; clearDropMarks();
+      if (id && id !== t.id) reorderTask(id, t.id, after);
+    };
+    li.onkeydown = (e) => {
+      if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+      e.preventDefault();
+      const open = tasksInView().filter((x) => !x.done), i = open.findIndex((x) => x.id === t.id), j = i + (e.key === "ArrowUp" ? -1 : 1);
+      if (i < 0 || j < 0 || j >= open.length) return;
+      reorderTask(t.id, open[j].id, e.key === "ArrowDown");
+      document.querySelector(`#openTasks li[data-id="${t.id}"]`)?.focus();
+    };
+  }
   return li;
 }
 
@@ -1480,12 +1528,11 @@ $("dMyDay").onclick = () => {
   if (inMyDay(t)) update(t, { myDay: null, myDayOff: dueNow(t) ? today() : t.myDayOff ?? null }); // off for today
   else update(t, { myDay: today(), myDayOff: null });
 };
-// Follow up: a new task in This Week (or this task's list), due in a week. The task itself stays open.
+// Follow up: a new task in this task's list, due in a week. The task itself stays open.
 $("dFollow").onclick = () => {
   const w = sel();
-  const week = data.lists.find((l) => l.name.replace(/\s+/g, "").toLowerCase() === "thisweek");
   const f = {
-    id: newId(), title: followUpTitle(w.title), listId: week ? week.id : w.listId, steps: [], notes: "",
+    id: newId(), title: followUpTitle(w.title), listId: w.listId, steps: [], notes: "",
     due: inAWeek(today()), myDay: null, done: false, createdAt: new Date().toISOString(), completedAt: null,
     followUpOf: w.id,
   };

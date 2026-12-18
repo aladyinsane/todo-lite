@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -166,4 +166,17 @@ test("follow-ups: due in a week (Monday if that's a weekend); the task shows the
   assert.equal(nextFollowUp(tasks, "w"), "2026-12-24");
   assert.equal(nextFollowUp(tasks, "v"), "");
   assert.equal(nextFollowUp(tasks, "x"), null);
+});
+
+test("moveTask puts a task before or after another and keeps the rest in order", () => {
+  const ts = ["a", "b", "c", "d"].map((id) => ({ id }));
+  const ids = (x) => x.map((t) => t.id).join("");
+  assert.equal(ids(moveTask(ts, "c", "a", false)), "cabd");
+  assert.equal(ids(moveTask(ts, "a", "c", true)), "bcad");
+  assert.equal(ids(moveTask(ts, "a", "b", false)), "abcd");
+  assert.equal(ids(moveTask(ts, "d", "a", true)), "adbc");
+  assert.equal(ids(moveTask(ts, "a", "a", true)), "abcd");
+  assert.equal(ids(moveTask(ts, "x", "a", true)), "abcd");
+  assert.equal(ids(moveTask(ts, "a", "x", true)), "abcd");
+  assert.equal(ids(ts), "abcd"); // not changed in place
 });
