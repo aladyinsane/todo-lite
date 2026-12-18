@@ -129,21 +129,21 @@ test("copy for Copilot: prompt, then open tasks by list with steps, due date and
   ].join("\n"));
 });
 
-test("follow-ups: due the next workday, titled without the task's hours or tags", () => {
+test("follow-ups: due the next workday, titled with the task's tags but not its hours", () => {
   assert.equal(nextWorkday("2026-12-17"), "2026-12-18"); // Thu to Fri
   assert.equal(nextWorkday("2026-12-18"), "2026-12-21"); // Fri to Mon
   assert.equal(nextWorkday("2026-12-19"), "2026-12-21"); // Sat to Mon
   assert.equal(nextWorkday("2026-12-31"), "2027-01-01");
-  assert.equal(followUpTitle("Get the data from Sam (~3h) #q1"), "Follow up: Get the data from Sam (~15m) #q1");
-  assert.equal(followUpTitle("Re: issue #12."), "Follow up: Re: issue. (~15m) #12");
-  assert.equal(followUpTitle("about #q1, budget"), "Follow up: about, budget (~15m) #q1");
-  assert.equal(followUpTitle("#q1"), "Follow up: task (~15m) #q1");
-  assert.equal(followUpTitle("(~2h) #q1"), "Follow up: task (~15m) #q1");
-  assert.equal(followUpTitle("(~2h)"), "Follow up: task (~15m)");
-  assert.equal(followUpTitle("Ask #a Sam #b #a"), "Follow up: Ask Sam (~15m) #a #b");
-  assert.equal(followUpTitle("#a#b"), "Follow up: task (~15m) #a"); // "#b" was not a tag
-  assert.equal(followUpTitle("Ask #q1 #Q1"), "Follow up: Ask (~15m) #q1");
-  assert.equal(followUpTitle("((~2h)~1h)"), "Follow up: task (~15m)");
+  assert.equal(followUpTitle("Get the data from Sam (~3h) #q1"), "Follow up: Get the data from Sam #q1");
+  assert.equal(followUpTitle("Re: issue #12."), "Follow up: Re: issue. #12");
+  assert.equal(followUpTitle("about #q1, budget"), "Follow up: about, budget #q1");
+  assert.equal(followUpTitle("#q1"), "Follow up: task #q1");
+  assert.equal(followUpTitle("(~2h) #q1"), "Follow up: task #q1");
+  assert.equal(followUpTitle("(~2h)"), "Follow up: task");
+  assert.equal(followUpTitle("Ask #a Sam #b #a"), "Follow up: Ask Sam #a #b");
+  assert.equal(followUpTitle("#a#b"), "Follow up: task #a"); // "#b" was not a tag
+  assert.equal(followUpTitle("Ask #q1 #Q1"), "Follow up: Ask #q1");
+  assert.equal(followUpTitle("((~2h)~1h)"), "Follow up: task");
 });
 
 test("follow-ups: completing or deleting a task drops its open follow-ups, keeps done ones", () => {

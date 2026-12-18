@@ -440,10 +440,9 @@ function hoursLine(tasks) {
   return `About ${total} h` + (missing ? ` · ${missing} not estimated` : "");
 }
 // The weekly prompt and the open tasks as plain text, for pasting into Copilot.
-const COPILOT_PROMPT = `Below is my to-do list, copied from my to-do app. Compare it with my Outlook email, Teams chats and calendar from the last 7 days. Use only items addressed to me. Reply with these three parts and nothing else:
+const COPILOT_PROMPT = `Below is my to-do list, copied from my to-do app. Compare it with my Outlook email, Teams chats and calendar from the last 7 days. Use only items addressed to me. Reply with these two parts and nothing else:
 1. Missing: things someone asked me to do, or I said I would do, that are not on my list. For each, the sender, date and a short quote. Then one plain text code block with a task title for each, one per line, verb first, ending with an hours guess such as (~2h), so I can paste them into my app.
 2. Update: tasks that look done, changed or have a new date, each with the message that shows it.
-3. Hours: for each open task with no (~Nh) in its title, the title with a guess added, such as "Draft the Q1 summary (~3h)": one number in its own brackets. Base guesses on similar work you can see; say "rough" if you can't.
 Don't list tasks that need nothing.`;
 function copilotText(lists, tasks, date) {
   const out = [COPILOT_PROMPT, "", `My tasks on ${date}:`];
@@ -467,7 +466,7 @@ function nextWorkday(day) {
   while (t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1);
   return dateKey(t);
 }
-// "Follow up: <title> (~15m) #tags": the task's title and tags, with a 15-minute estimate instead of its hours.
+// "Follow up: <title> #tags": the task's title and tags, without its hours.
 function followUpTitle(title) {
   // Removing one tag or estimate can expose another ("#a#b"), so repeat until nothing changes.
   let rest = title, prev;
@@ -476,7 +475,7 @@ function followUpTitle(title) {
   const tags = new Map(); // one of each tag, case ignored, first spelling kept
   for (const m of title.matchAll(/(?:^|\s)(#[\p{L}\p{M}\p{N}_-]+)/gu)) if (!tags.has(m[1].toLowerCase())) tags.set(m[1].toLowerCase(), m[1]);
   const name = /[\p{L}\p{N}]/u.test(rest) ? rest : "task";
-  return ["Follow up: " + name + " (~15m)", ...tags.values()].join(" ");
+  return ["Follow up: " + name, ...tags.values()].join(" ");
 }
 // A week from a "YYYY-MM-DD" date, moved to Monday if that falls on a weekend.
 const inAWeek = (day) => { const [y, m, d] = day.split("-").map(Number); return nextWorkday(dateKey(new Date(y, m - 1, d + 6))); };
