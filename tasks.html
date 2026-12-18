@@ -1185,7 +1185,9 @@ function moveList(id, targetId, after) {
 
 function reorderTask(id, targetId, after) {
   if (readOnly) return;
-  data.tasks = moveTask(data.tasks, id, targetId, after);
+  const next = moveTask(data.tasks, id, targetId, after);
+  if (next === data.tasks) return; // nothing moved
+  data.tasks = next;
   save(); render();
 }
 
@@ -1280,7 +1282,8 @@ function taskRow(t, showList = view.type !== "list") {
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
   const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
     check, el("div", { className: "body" }, el("div", { className: "title" }, titleNode(t.title)), meta));
-  li.onclick = () => { selectedId = t.id; render(); };
+  // render() rebuilds the rows, so put focus back on this one; then Alt+Up / Alt+Down work right after a click.
+  li.onclick = () => { selectedId = t.id; render(); if (li.tabIndex === 0) document.querySelector(`#openTasks li[data-id="${t.id}"]`)?.focus(); };
   li.dataset.id = t.id;
   // Drag a task onto a list in the sidebar to move it there.
   li.draggable = true;
@@ -1289,7 +1292,6 @@ function taskRow(t, showList = view.type !== "list") {
   // In a list or My Day, drag an open task up or down to reorder; Alt+Up / Alt+Down does the same.
   if (!t.done && (view.type === "list" || view.type === "myday")) {
     li.tabIndex = 0;
-    li.title = "Drag to reorder (or Alt+Up / Alt+Down)";
     li.ondragover = (e) => {
       const d = dragTaskId && taskById(dragTaskId);
       if (!d || d.id === t.id || d.done) return;
