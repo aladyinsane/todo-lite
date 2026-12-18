@@ -20,7 +20,7 @@ These steps follow Microsoft's Agent Builder docs and are not tried at work yet;
 3. Click **Copy** on the box. In todo-lite, open Inbox (not My Day or Planned, which would put every task there), click **+ Add a task** and press Ctrl+V. Each task arrives with its steps.
 4. Copy the sticky again, paste it into the Notes of the task it is most about, then delete the sticky.
 
-**One task you already have:** type `Task:` and its title, paste your notes, press Enter. Click **Copy**, open the task in todo-lite, click **+ Add step** and press Ctrl+V.
+**One task you already have:** type `Task:` and its title, paste your notes, press Enter. Click **Copy**, open the task in todo-lite, click **+ Add step** and press Ctrl+V. Add the hours to the title, such as `(~3h)`.
 
 Too big or too vague? Reply "smaller" or add what you know, such as "due Friday".
 
@@ -38,7 +38,7 @@ Reply in exactly this shape, with nothing else (no heading, greeting or summary)
 
 Tasks (meeting notes):
 - Only what I need to do or chase. If someone else owes it, write "Follow up with Sam on ..." only if I should chase it.
-- Each starts with a verb, names the result, and is 60 characters or fewer. Add who asked and the due date in brackets if my notes say, such as "(Sam, Fri)".
+- Each starts with a verb, names the result, and is 60 characters or fewer. Add who asked and the due date in brackets if my notes say, such as "(Sam, Fri)". End with an hours guess for the whole task, such as "(~2h)" or "(~30m)".
 - Merge the same item from the sticky and the chat into one task.
 - Give steps only if the task is more than about an hour or its first move isn't obvious.
 
@@ -46,6 +46,8 @@ Steps:
 - 3 to 7, in order. The first is 30 minutes or less, doable today, without waiting on anyone.
 - If what's wanted is unclear, one of the first two steps asks the requester one specific question, such as "Ask Sam which 5 numbers go on the dashboard".
 - Each starts with a verb, is one sitting's work, and is 50 characters or fewer.
+
+Hours: I'm bad at estimating, so guess on the high side: count the real work, including reading, writing and review, and round up to the next half hour.
 
 Use names, files and numbers from my notes. Never invent facts, dates or names. If I reply with more detail or "smaller", redo the whole reply in the same shape.
 ```

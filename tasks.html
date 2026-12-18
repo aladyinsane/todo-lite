@@ -47,7 +47,12 @@
   #newList { padding: 8px 20px; }
   #newList input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #newList input::placeholder { color: var(--accent); }
-  #fileStatus { margin-top: auto; padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+  #copyLine { margin-top: auto; padding: 6px 16px; }
+  #fFor .linkBtn, #fList .linkBtn { color: var(--accent); text-align: left; padding: 2px 4px; }
+  #fList { list-style: none; margin: 4px 0 8px; padding: 0; }
+  #fList .done { text-decoration: line-through; }
+  #copyLine .linkBtn { font-size: 12px; color: var(--accent); }
+  #fileStatus { padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
   #fileStatus.error { color: var(--danger); }
   #backupLine { padding: 0 20px 10px; font-size: 12px; color: var(--muted); }
   #backupLine.error { color: var(--danger); }
@@ -144,6 +149,7 @@
     <form id="newList"><input placeholder="+ New list" aria-label="New list"></form>
     <hr>
     <nav id="tagNav"></nav>
+    <div id="copyLine"><button class="linkBtn" id="copyBtn" title="Copies the weekly review prompt and your open tasks, to paste into Copilot">Copy for Copilot</button></div>
     <div id="fileStatus"></div>
     <div id="backupLine"><span id="backupText"></span> <button class="linkBtn" id="backupBtn"></button></div>
     <div id="version"></div>
@@ -174,6 +180,11 @@
       <form id="addStep"><input placeholder="+ Add step" aria-label="Add step"></form>
     </div>
     <div class="card"><button class="wide" id="dMyDay"></button></div>
+    <div class="card" id="fCard">
+      <div id="fFor">For: <button class="linkBtn" id="fForBtn"></button></div>
+      <div id="fWrap"><label>Follow-ups</label><ul id="fList"></ul></div>
+      <button class="wide" id="dFollow">↪ Follow up</button>
+    </div>
     <div class="card">
       <label for="dDue">Due date</label>
       <div class="row"><input type="date" id="dDue"><button class="linkBtn" id="dDueClear">Clear</button></div>
@@ -231,7 +242,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v7 · 2026-12-17";
+const VERSION = "v8 · 2026-12-18";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -410,6 +421,70 @@ function taskLines(text) {
   }
   return tasks.map(({ title, steps }) => ({ title, steps }));
 }
+// The estimate in a title: "(~3h)", "(~1.5 h)" or "(~30m)", in hours; null if none.
+function hoursOf(title) {
+  const m = /\(~\s*(\d+(?:\.\d+)?)\s*(h|hrs?|hours?|m|mins?|minutes?)\s*\)/i.exec(title);
+  return m ? (m[2][0].toLowerCase() === "m" ? Number(m[1]) / 60 : Number(m[1])) : null;
+}
+// "About 3.5 h" for the open tasks given, and how many have no estimate.
+function hoursLine(tasks) {
+  const hs = tasks.map((t) => hoursOf(t.title));
+  const known = hs.filter((h) => h != null);
+  if (!known.length) return "";
+  const total = Math.max(0.1, Math.round(known.reduce((a, b) => a + b, 0) * 10) / 10); // never "About 0 h"
+  const missing = hs.length - known.length;
+  return `About ${total} h` + (missing ? ` · ${missing} not estimated` : "");
+}
+// The weekly prompt and the open tasks as plain text, for pasting into Copilot.
+const COPILOT_PROMPT = `Below is my to-do list, copied from my to-do app. Compare it with my Outlook email, Teams chats and calendar from the last 7 days. Use only items addressed to me. Reply with these three parts and nothing else:
+1. Missing: things someone asked me to do, or I said I would do, that are not on my list. For each, the sender, date and a short quote. Then one plain text code block with a task title for each, one per line, verb first, ending with an hours guess such as (~2h), so I can paste them into my app.
+2. Update: tasks that look done, changed or have a new date, each with the message that shows it.
+3. Hours: for each open task with no (~Nh) in its title, the title with a guess added, such as "Draft the Q1 summary (~3h)": one number in its own brackets. Base guesses on similar work you can see; say "rough" if you can't.
+Don't list tasks that need nothing.`;
+function copilotText(lists, tasks, date) {
+  const out = [COPILOT_PROMPT, "", `My tasks on ${date}:`];
+  for (const l of lists) {
+    const open = tasks.filter((t) => t.listId === l.id && !t.done);
+    if (!open.length) continue;
+    out.push("", "## " + l.name);
+    for (const t of open) {
+      out.push("- " + t.title + (t.due ? ` [due ${t.due}]` : ""));
+      for (const st of t.steps) out.push(`  - [${st.done ? "x" : " "}] ${st.title}`);
+      const note = t.notes.replace(/\s+/g, " ").trim();
+      if (note) out.push("  Note: " + (note.length > 200 ? note.slice(0, 200) + "..." : note));
+    }
+  }
+  return out.join("\n");
+}
+// The next Monday to Friday after a "YYYY-MM-DD" date.
+function nextWorkday(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const t = new Date(y, m - 1, d + 1);
+  while (t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1);
+  return dateKey(t);
+}
+// "Follow up: <title> (~15m) #tags": the task's title and tags, with a 15-minute estimate instead of its hours.
+function followUpTitle(title) {
+  // Removing one tag or estimate can expose another ("#a#b"), so repeat until nothing changes.
+  let rest = title, prev;
+  do { prev = rest; rest = rest.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#[\p{L}\p{M}\p{N}_-]+/gu, "$1"); } while (rest !== prev);
+  rest = rest.replace(/\s+/g, " ").replace(/ ([.,;:!?])/g, "$1").trim();
+  const tags = new Map(); // one of each tag, case ignored, first spelling kept
+  for (const m of title.matchAll(/(?:^|\s)(#[\p{L}\p{M}\p{N}_-]+)/gu)) if (!tags.has(m[1].toLowerCase())) tags.set(m[1].toLowerCase(), m[1]);
+  const name = /[\p{L}\p{N}]/u.test(rest) ? rest : "task";
+  return ["Follow up: " + name + " (~15m)", ...tags.values()].join(" ");
+}
+// A week from a "YYYY-MM-DD" date, moved to Monday if that falls on a weekend.
+const inAWeek = (day) => { const [y, m, d] = day.split("-").map(Number); return nextWorkday(dateKey(new Date(y, m - 1, d + 6))); };
+const dateKey = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+// The earliest due date among a task's open follow-ups: "" if they have no date, null if there are none.
+function nextFollowUp(tasks, id) {
+  const open = tasks.filter((f) => f.followUpOf === id && !f.done);
+  if (!open.length) return null;
+  return open.map((f) => f.due).filter(Boolean).sort()[0] || "";
+}
+// When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
+const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
 // ==DATA END==
 
 // ---------- storage ----------
@@ -997,13 +1072,16 @@ let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
 const taskById = (id) => data.tasks.find((t) => t.id === id);
-// My Day: tasks added to it today, plus open tasks due today or overdue (worked out, not saved),
-// plus those due tasks once completed today, so they show under Completed.
+// My Day: tasks added to it (they stay until removed or completed), plus open tasks due today or
+// overdue (worked out, not saved); completed ones show under Completed on the day they were completed.
 const dueNow = (t) => !!t.due && t.due <= today();
-const addedToday = (t) => t.myDay === today();
+// Before v8 a task added to My Day left it at midnight; those older additions stay off.
+const MY_DAY_KEEPS_FROM = "2026-12-18";
+const addedToMyDay = (t) => !!t.myDay && (t.myDay >= MY_DAY_KEEPS_FROM || t.myDay === today());
+const doneToday = (t) => !!t.completedAt && dateStr(new Date(t.completedAt)) === today();
 // A due task is in My Day by default; removing it sets myDayOff to today, so it is off for today only.
 const dueInDay = (t) => dueNow(t) && t.myDayOff !== today();
-const inMyDay = (t) => addedToday(t) || (dueInDay(t) && (!t.done || (t.completedAt && dateStr(new Date(t.completedAt)) === today())));
+const inMyDay = (t) => (addedToMyDay(t) || dueInDay(t)) && (!t.done || doneToday(t));
 
 // A tag is # followed by letters (any language), digits, _ or -, at the start or after a space. Matching ignores case.
 const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
@@ -1047,6 +1125,10 @@ function addTask(title) {
 function toggleDone(t) {
   t.done = !t.done;
   t.completedAt = t.done ? new Date().toISOString() : null;
+  if (t.done) {
+    data.tasks = withoutOpenFollowUps(data.tasks, [t.id]);
+    if (selectedId && !taskById(selectedId)) selectedId = null;
+  }
   // Completing a repeating task creates the next one (once: unticking and reticking does not make another).
   if (t.done && t.recurrence && !t.nextId) {
     const r = t.recurrence;
@@ -1173,9 +1255,11 @@ function taskRow(t, showList = view.type !== "list") {
   check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
   const meta = el("div", { className: "meta" });
   if (showList) meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
-  if (addedToday(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
+  if (addedToMyDay(t) && !t.done && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
+  const nf = t.done ? null : nextFollowUp(data.tasks, t.id);
+  if (nf != null) meta.append(el("span", { className: nf && nf < today() ? "overdue" : "", textContent: "↪ Follow up " + (nf ? fmtDate(nf) : "(no date)") }));
   if (t.recurrence && !t.done) meta.append(el("span", { textContent: "\u{1F501} " + Recur.describe(t.recurrence), title: "Repeats" }));
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
   const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
@@ -1192,12 +1276,13 @@ function renderMain() {
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
   $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
-  $("viewSub").textContent = view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
   $("renameList").hidden = $("deleteList").hidden = !isList;
   $("addTask").hidden = view.type === "search";
 
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
+  const sub = [view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "", hoursLine(open)];
+  $("viewSub").textContent = sub.filter(Boolean).join(" · ");
   const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
   if (view.type === "tag" || view.type === "untagged" || view.type === "search") {
     // Group open tasks under a header for each list, in sidebar order.
@@ -1248,6 +1333,7 @@ function renderDetail() {
     }));
   }
   $("dMyDay").textContent = inMyDay(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
+  $("dMyDay").parentElement.hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join My Day
   $("dDue").value = t.due || "";
   $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
   $("rEdit").textContent = t.recurrence ? "Edit" : "Set";
@@ -1255,6 +1341,19 @@ function renderDetail() {
   if ($("rForm").dataset.task !== t.id) $("rForm").hidden = true;
   $("dList").replaceChildren(...data.lists.map((l) => el("option", { value: l.id, textContent: l.name, selected: l.id === t.listId })));
   if (document.activeElement !== $("dNotes")) $("dNotes").value = t.notes;
+  // Follow-ups: a follow-up links back to its task; a task lists its follow-ups.
+  const of = t.followUpOf && taskById(t.followUpOf);
+  const fups = data.tasks.filter((f) => f.followUpOf === t.id);
+  $("fFor").hidden = !of;
+  if (of) { $("fForBtn").textContent = of.title; $("fForBtn").onclick = () => { selectedId = of.id; render(); }; }
+  $("fWrap").hidden = !fups.length;
+  $("fList").replaceChildren(...fups.map((f) => {
+    const b = el("button", { className: "linkBtn" + (f.done ? " done" : ""), textContent: (f.done ? "✓ " : "") + f.title + (f.due && !f.done ? " · due " + fmtDate(f.due) : "") });
+    b.onclick = () => { selectedId = f.id; render(); };
+    return el("li", {}, b);
+  }));
+  $("dFollow").hidden = !!of || t.done;
+  $("fCard").hidden = $("fFor").hidden && $("fWrap").hidden && $("dFollow").hidden;
   $("dCreated").textContent = "Created " + new Date(t.createdAt).toLocaleDateString();
 }
 
@@ -1337,9 +1436,11 @@ $("renameList").onclick = () => {
 $("deleteList").onclick = () => {
   if (data.lists.length === 1) { alert("You need at least one list."); return; }
   const l = listById(view.id);
-  const n = data.tasks.filter((t) => t.listId === l.id).length;
-  if (!confirm(`Delete "${l.name}"` + (n ? ` and its ${n} task(s)?` : "?") + " This cannot be undone.")) return;
-  data.tasks = data.tasks.filter((t) => t.listId !== l.id);
+  const ids = data.tasks.filter((t) => t.listId === l.id).map((t) => t.id);
+  const kept = withoutOpenFollowUps(data.tasks.filter((t) => t.listId !== l.id), ids);
+  const f = data.tasks.length - ids.length - kept.length; // open follow-ups in other lists
+  if (!confirm(`Delete "${l.name}"` + (ids.length ? ` and its ${ids.length} task(s)` : "") + (f ? `, plus ${f} open follow-up(s) in other lists` : "") + "? This cannot be undone.")) return;
+  data.tasks = kept;
   data.lists = data.lists.filter((x) => x !== l);
   save();
   go({ type: "myday" });
@@ -1379,14 +1480,28 @@ $("dMyDay").onclick = () => {
   if (inMyDay(t)) update(t, { myDay: null, myDayOff: dueNow(t) ? today() : t.myDayOff ?? null }); // off for today
   else update(t, { myDay: today(), myDayOff: null });
 };
+// Follow up: a new task in This Week (or this task's list), due in a week. The task itself stays open.
+$("dFollow").onclick = () => {
+  const w = sel();
+  const week = data.lists.find((l) => l.name.replace(/\s+/g, "").toLowerCase() === "thisweek");
+  const f = {
+    id: newId(), title: followUpTitle(w.title), listId: week ? week.id : w.listId, steps: [], notes: "",
+    due: inAWeek(today()), myDay: null, done: false, createdAt: new Date().toISOString(), completedAt: null,
+    followUpOf: w.id,
+  };
+  data.tasks.push(f);
+  selectedId = f.id;
+  save(); render();
+};
 $("dDue").onchange = () => update(sel(), { due: $("dDue").value || null, myDayOff: null }); // a new due date undoes "off for today"
 $("dDueClear").onclick = () => update(sel(), { due: null, myDayOff: null });
 $("dList").onchange = () => update(sel(), { listId: $("dList").value });
 $("dNotes").oninput = () => { sel().notes = $("dNotes").value; save(); renderMain(); };
 $("dDelete").onclick = () => {
   const t = sel();
-  if (!confirm(`Delete "${t.title}"? This cannot be undone.`)) return;
-  data.tasks = data.tasks.filter((x) => x !== t);
+  const f = data.tasks.filter((x) => x.followUpOf === t.id && !x.done).length;
+  if (!confirm(`Delete "${t.title}"` + (f ? ` and its ${f} open follow-up(s)?` : "?") + " This cannot be undone.")) return;
+  data.tasks = withoutOpenFollowUps(data.tasks.filter((x) => x !== t), [t.id]);
   selectedId = null;
   save(); render();
 };
@@ -1513,6 +1628,16 @@ $("rForm").onsubmit = (e) => {
 };
 
 $("version").textContent = VERSION;
+$("copyBtn").onclick = async () => {
+  const text = copilotText(data.lists, data.tasks, today());
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    // Some pages may not use the clipboard API; copy through a hidden text box instead.
+    const ta = el("textarea", { value: text }); document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  $("copyBtn").textContent = "Copied: paste into Copilot";
+  setTimeout(() => { $("copyBtn").textContent = "Copy for Copilot"; }, 2500);
+};
 start();
 </script>
 </body>
