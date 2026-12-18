@@ -2,15 +2,15 @@ Tier: Active
 
 # todo-lite: status
 
-A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to OneDrive. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent that turns meeting notes into tasks and steps (`docs/copilot-agent.md`).
+A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to a `backups` folder next to it. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent that turns meeting notes into tasks and steps (`docs/copilot-agent.md`).
 
 ## Waiting on Lauren
 
-- Review and merge PR #12 (v10), then copy `tasks.html` to work, set up the four lists and the two Outlook review events from `docs/reviews.md`, and try them for a week.
+- Copy `tasks.html` (v10) to work, set up the four lists and the two Outlook review events from `docs/reviews.md`, and try them for a week.
 
 ## In progress
 
-- v10 is built in PR #12: nested follow-ups with "Done, again in a week", no manual hours, backups only in the local folder (7 days), wrapping steps, reviews driven by app views. qa-peer passed all five steps, and its one fix (59c7565, follow-ups move with their task) passed a re-check. On merge, update the summary line above (backups are local now).
+Nothing.
 
 ## Ready
 
@@ -18,6 +18,7 @@ Nothing.
 
 ## Done
 
+- 2026-12-18: v10 merged (PR #12, 82c1d2f, Lauren): follow-ups sit under their task with "Done, again in a week" and move with it; no manual hours; backups only in the local folder, 7 days; long steps wrap; `docs/reviews.md` driven by app views. qa-peer passed all five steps; its one fix (follow-ups move with their task) passed a re-check. Renaming follow-ups left out until use shows a need. Branch and worktree deleted.
 - 2026-12-18: Friction review (report only). Lauren chose: follow-ups nested under their task, no manual hours, backups only in the local folder, app views drive the reviews (now v10, above). Cut: Alt+Up / Alt+Down focus after a click, the two PR #6 nits, the "always `.\backups`" decision (replaced by v10 step 3).
 
 - 2026-12-18: v9 merged (PR #11, Lauren): follow-ups go in their task's own list; drag tasks (or Alt+Up / Alt+Down) to reorder in a list or My Day, one shared order. qa-peer passed; its fix made. Branch and worktree deleted.
