@@ -110,6 +110,7 @@ test("hours: the total line counts tasks with no estimate", () => {
   assert.equal(hoursLine([{ title: "B" }]), "");
   assert.equal(hoursLine([]), "");
   assert.equal(hoursLine([{ title: "A (~1m)" }]), "About 0.1 h");
+  assert.equal(hoursLine([{ title: "A (~2h)" }, { title: "Follow up: A", followUpOf: "a" }]), "About 2 h"); // follow-ups are not "not estimated"
 });
 
 test("copy for Copilot: prompt, then open tasks by list with steps, due date and a short note", () => {

@@ -428,8 +428,9 @@ function hoursOf(title) {
   return m ? (m[2][0].toLowerCase() === "m" ? Number(m[1]) / 60 : Number(m[1])) : null;
 }
 // "About 3.5 h" for the open tasks given, and how many have no estimate.
+// Follow-ups are quick nudges, so they don't count as "not estimated".
 function hoursLine(tasks) {
-  const hs = tasks.map((t) => hoursOf(t.title));
+  const hs = tasks.filter((t) => !t.followUpOf).map((t) => hoursOf(t.title));
   const known = hs.filter((h) => h != null);
   if (!known.length) return "";
   const total = Math.max(0.1, Math.round(known.reduce((a, b) => a + b, 0) * 10) / 10); // never "About 0 h"
@@ -1096,6 +1097,11 @@ function update(t, changes) {
   Object.assign(t, changes);
   save(); render();
 }
+// Move a task to another list. Its open follow-ups in its old list go with it, so they stay under it.
+function moveToList(t, listId) {
+  for (const f of data.tasks) if (f.followUpOf === t.id && !f.done && f.listId === t.listId) f.listId = listId;
+  update(t, { listId });
+}
 
 // ---------- render ----------
 function navItem(label, count, active, onclick) {
@@ -1161,7 +1167,7 @@ function renderNav() {
       if (dragTaskId) {
         const t = taskById(dragTaskId);
         dragTaskId = null; clearDropMarks();
-        if (t && t.listId !== l.id && !readOnly) update(t, { listId: l.id });
+        if (t && t.listId !== l.id && !readOnly) moveToList(t, l.id);
         return;
       }
       const after = b.classList.contains("dropAfter");
@@ -1509,7 +1515,7 @@ $("dAgain").onclick = () => {
 };
 $("dDue").onchange = () => update(sel(), { due: $("dDue").value || null, myDayOff: null }); // a new due date undoes "off for today"
 $("dDueClear").onclick = () => update(sel(), { due: null, myDayOff: null });
-$("dList").onchange = () => update(sel(), { listId: $("dList").value });
+$("dList").onchange = () => moveToList(sel(), $("dList").value);
 $("dNotes").oninput = () => { sel().notes = $("dNotes").value; save(); renderMain(); };
 $("dDelete").onclick = () => {
   const t = sel();
