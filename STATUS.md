@@ -6,8 +6,6 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Try the agent's meeting-notes job on one real meeting's sticky and Teams chat (the agent is built at work; its `Task:` job worked well, 2026-12-17). Check: tasks and steps land in Inbox in under 3 minutes. Tell me what felt slow or wrong.
-
 ## In progress
 
 ## Ready
@@ -18,6 +16,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-17: Tried at work: the agent and both jobs (a meeting's Teams chat plus notes, and `Task:`) worked well. Lauren's real worry is losing context, not missing tasks; the agent stays paste-only.
 - 2026-12-17: v7 merged (PR #9): the agent turns scattered meeting notes into tasks, with steps only where needed and a "Not sure" list; pasting into "+ Add a task" adds the tasks with their steps. qa-peer passed; its 2 doc fixes made. Branch and worktree deleted.
 - 2026-12-17: v6 merged (PR #8, dfa7648): paste several lines into Add step to make one step per line, and the short "Break it down" agent doc; `docs/copilot-prompts.md` removed. Two qa-peer passes. Branch and worktree deleted.
 - 2026-12-16: Planning session done. Main need: breaking fuzzy meeting work into a first step, and a short daily list. Chose Option 2: a "Break it down" Copilot agent plus paste to steps. Habits (Lauren): My Day plus at most 3 from This Week each morning; only Inbox and flags during the day; full scan weekly; a flag means a quick reply, bigger work becomes a task. PR #7 closed unmerged (more than needed; branch `agent-doc` and its worktree kept for reference). Send to Copilot and Review suggestions dropped.
