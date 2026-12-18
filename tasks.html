@@ -106,9 +106,10 @@
   /* The title wraps onto as many lines as it needs. */
   #dTitle { flex: 1; min-width: 0; border: 0; font-size: 16px; font-weight: 600; padding: 4px 0; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
   #dSteps { list-style: none; margin: 6px 0 0; padding: 0; }
-  #dSteps li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
-  #dSteps li input { flex: 1; min-width: 0; border: 0; padding: 2px 0; }
-  #dSteps li.done input { text-decoration: line-through; color: var(--muted); }
+  /* A long step wraps onto as many lines as it needs, like the title. */
+  #dSteps li { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; }
+  #dSteps li textarea { flex: 1; min-width: 0; border: 0; padding: 2px 0; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
+  #dSteps li.done textarea { text-decoration: line-through; color: var(--muted); }
   #dSteps .del { border: 0; background: none; color: var(--muted); }
   #addStep input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #addStep input::placeholder { color: var(--accent); }
@@ -242,7 +243,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v9 · 2026-12-18";
+const VERSION = "v10 · 2026-12-18";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -1311,7 +1312,7 @@ function renderDetail() {
   $("dCheck").textContent = t.done ? "✓" : "";
   if (document.activeElement !== $("dTitle")) $("dTitle").value = t.title;
   // Steps are edited in place and saved as you type. While one is being edited, the list is left as is.
-  const editingStep = $("dSteps").contains(document.activeElement) && document.activeElement.tagName === "INPUT" && stepsFor === t.id;
+  const editingStep = $("dSteps").contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA" && stepsFor === t.id;
   if (!editingStep) {
     stepsFor = t.id;
     $("dSteps").replaceChildren(...t.steps.map((s) => {
@@ -1319,14 +1320,18 @@ function renderDetail() {
       c.onclick = () => { s.done = !s.done; save(); render(); };
       const del = el("button", { className: "del", textContent: "✕", title: "Delete step" });
       del.onclick = () => { t.steps = t.steps.filter((x) => x !== s); save(); render(); };
-      const input = el("input", { value: s.title, ariaLabel: "Step" });
+      const input = el("textarea", { value: s.title, rows: 1, ariaLabel: "Step" });
       let orig = s.title;
       input.onfocus = () => { orig = s.title; };
-      input.oninput = () => { const v = input.value.trim(); if (v && v !== s.title) { s.title = v; save(); renderMain(); } };
+      input.oninput = () => {
+        // A step is one line: a pasted line break becomes a space.
+        if (/[\r\n]/.test(input.value)) { const at = input.selectionStart; input.value = input.value.replace(/\r?\n|\r/g, " "); input.selectionStart = input.selectionEnd = at; }
+        const v = input.value.trim(); if (v && v !== s.title) { s.title = v; save(); renderMain(); }
+      };
       // Emptied (e.g. by holding Backspace, which saves each letter): put back the text from before the edit.
       input.onchange = () => { if (!input.value.trim()) { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; } };
       input.onkeydown = (e) => {
-        if (e.key === "Enter") input.blur();
+        if (e.key === "Enter") { e.preventDefault(); input.blur(); }
         if (e.key === "Escape") { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; input.blur(); }
       };
       return el("li", { className: s.done ? "done" : "" }, c, input, del);
