@@ -6,16 +6,11 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Merge PR #10 (v8; qa-peer passed, its fixes pushed), then set up the two Outlook review events from `docs/reviews.md` and try them at work.
+- Copy `tasks.html` to work, set up the two Outlook review events from `docs/reviews.md`, and try them for a week.
 
 ## In progress
 
-- Build v8 in PR #10 on branch `v8` (OK'd 2026-12-18; built, qa-peer passed on all 5 steps, its fixes pushed): habits get the help they need. Steps, each with a check:
-  1. Done: My Day keeps a task until it is removed or done. Check: add a task to My Day, change the clock to tomorrow, it is still there.
-  2. Done: Hours: `(~3h)` at the end of a title is the estimate; My Day and each list show the total of open tasks. Check: 2h and 1.5h tasks show "About 3.5 h".
-  3. Done: "Copy for Copilot" button: copies the weekly prompt plus open tasks (list, title, steps, due, hours) as text. Check: paste into Notepad, it reads cleanly.
-  4. Done: Agent doc: each task gets an hours guess. New `docs/reviews.md`: morning and weekly reviews for Outlook events. Check: each fits one screen.
-  5. Done: Follow up button (OK'd 2026-12-18; follow-ups also listed under the waiting task; completing or deleting it deletes its open follow-ups): makes "Follow up: <task>" in This Week, due the next workday. The follow-up links back to its task, and the task lists its follow-ups. Completing one leaves the task open. Check: on a Waiting On task, click Follow up; the new task shows "For:", and the waiting task shows it under Follow-ups.
+Nothing.
 
 ## Ready
 
@@ -25,6 +20,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-18: v8 merged (PR #10, ab94f74, Lauren): My Day keeps tasks until removed or done; `(~3h)` estimates with hours totals; Copy for Copilot (Lauren: the output "is good"); Follow up button (due in a week, same tags, listed under its task with the next date on its row, removed with it); `docs/reviews.md` for the morning and weekly reviews. qa-peer passed each round; its fixes made. Branch and worktree deleted.
 - 2026-12-17: Tried at work: the agent and both jobs (a meeting's Teams chat plus notes, and `Task:`) worked well. Lauren's real worry is losing context, not missing tasks; the agent stays paste-only.
 - 2026-12-17: v7 merged (PR #9): the agent turns scattered meeting notes into tasks, with steps only where needed and a "Not sure" list; pasting into "+ Add a task" adds the tasks with their steps. qa-peer passed; its 2 doc fixes made. Branch and worktree deleted.
 - 2026-12-17: v6 merged (PR #8, dfa7648): paste several lines into Add step to make one step per line, and the short "Break it down" agent doc; `docs/copilot-prompts.md` removed. Two qa-peer passes. Branch and worktree deleted.
