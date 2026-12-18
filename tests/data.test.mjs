@@ -99,6 +99,9 @@ test("hours: the estimate in a title", () => {
   assert.equal(hoursOf("Call Sam (~2 hours)"), 2);
   assert.equal(hoursOf("1.5 hours of review"), null);
   assert.equal(hoursOf("Plan (3h)"), null);
+  assert.equal(hoursOf("Plan (~2 months)"), null);
+  assert.equal(hoursOf("Plan (~20 mins)"), 1 / 3);
+  assert.equal(hoursOf("a (~1h) b (~3h)"), 1); // the first estimate counts
 });
 
 test("hours: the total line counts tasks with no estimate", () => {
@@ -106,6 +109,7 @@ test("hours: the total line counts tasks with no estimate", () => {
   assert.equal(hoursLine([{ title: "A (~2h)" }, { title: "B" }, { title: "C" }]), "About 2 h · 2 not estimated");
   assert.equal(hoursLine([{ title: "B" }]), "");
   assert.equal(hoursLine([]), "");
+  assert.equal(hoursLine([{ title: "A (~1m)" }]), "About 0.1 h");
 });
 
 test("copy for Copilot: prompt, then open tasks by list with steps, due date and a short note", () => {
