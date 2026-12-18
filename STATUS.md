@@ -10,7 +10,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-- Build v10 (proposed 2026-12-18, waiting for Lauren's OK): simpler, and the app drives the reviews. Steps, each with a check:
+- Build v10 in one PR on branch `v10` (OK'd 2026-12-18): simpler, and the app drives the reviews. Steps, each with a check:
   1. Follow-ups nest under their task. In the task's list, each open follow-up sits indented under it as "↪ Follow up · <date>". In My Day and other lists it shows as "↪ <task>". A follow-up gets a "Done, again in a week" button. Ticking a follow-up never closes its task (as now). Check: in Waiting On, follow-ups sit under their tasks; in My Day, "Done, again in a week" closes the follow-up, makes the next one, and leaves the task open.
   2. No manual hours. Keep the agent's guesses and the header total. Remove the Hours part of Copy for Copilot and the (~15m) on new follow-ups. Check: Copy for Copilot has two parts; a new follow-up has no hours.
   3. Backups only in the local `backups` folder next to `tasks.json`; no backup folder to choose or allow. Keep 7 days (now 3; judgment call). Check: the sidebar has no backup folder line; after opening, `backups\tasks-<today>.json` exists.
