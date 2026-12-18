@@ -6,7 +6,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Merge PR #10 (v8), then set up the two Outlook review events from `docs/reviews.md` and try them at work.
+- Merge PR #10 (v8) once the qa-peer check of the follow-up cleanup passes, then set up the two Outlook review events from `docs/reviews.md` and try them at work.
 
 ## In progress
 
@@ -15,7 +15,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
   2. Done: Hours: `(~3h)` at the end of a title is the estimate; My Day and each list show the total of open tasks. Check: 2h and 1.5h tasks show "About 3.5 h".
   3. Done: "Copy for Copilot" button: copies the weekly prompt plus open tasks (list, title, steps, due, hours) as text. Check: paste into Notepad, it reads cleanly.
   4. Done: Agent doc: each task gets an hours guess. New `docs/reviews.md`: morning and weekly reviews for Outlook events. Check: each fits one screen.
-  5. Done: Follow up button (OK'd 2026-12-18; follow-ups also listed under the waiting task): makes "Follow up: <task>" in This Week, due the next workday. The follow-up links back to its task, and the task lists its follow-ups. Completing one leaves the task open. Check: on a Waiting On task, click Follow up; the new task shows "For:", and the waiting task shows it under Follow-ups.
+  5. Done: Follow up button (OK'd 2026-12-18; follow-ups also listed under the waiting task; completing or deleting it deletes its open follow-ups): makes "Follow up: <task>" in This Week, due the next workday. The follow-up links back to its task, and the task lists its follow-ups. Completing one leaves the task open. Check: on a Waiting On task, click Follow up; the new task shows "For:", and the waiting task shows it under Follow-ups.
 
 ## Ready
 
