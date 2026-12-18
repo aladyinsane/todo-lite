@@ -474,6 +474,15 @@ function followUpTitle(title) {
   const name = /[\p{L}\p{N}]/u.test(rest) ? rest : "task";
   return ["Follow up: " + name + " (~15m)", ...tags.values()].join(" ");
 }
+// A week from a "YYYY-MM-DD" date, moved to Monday if that falls on a weekend.
+const inAWeek = (day) => { const [y, m, d] = day.split("-").map(Number); return nextWorkday(dateKey(new Date(y, m - 1, d + 6))); };
+const dateKey = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+// The earliest due date among a task's open follow-ups: "" if they have no date, null if there are none.
+function nextFollowUp(tasks, id) {
+  const open = tasks.filter((f) => f.followUpOf === id && !f.done);
+  if (!open.length) return null;
+  return open.map((f) => f.due).filter(Boolean).sort()[0] || "";
+}
 // When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
 const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
 // ==DATA END==
@@ -1249,6 +1258,8 @@ function taskRow(t, showList = view.type !== "list") {
   if (addedToMyDay(t) && !t.done && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
+  const nf = t.done ? null : nextFollowUp(data.tasks, t.id);
+  if (nf != null) meta.append(el("span", { className: nf && nf < today() ? "overdue" : "", textContent: "↪ Follow up " + (nf ? fmtDate(nf) : "(no date)") }));
   if (t.recurrence && !t.done) meta.append(el("span", { textContent: "\u{1F501} " + Recur.describe(t.recurrence), title: "Repeats" }));
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
   const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
@@ -1469,13 +1480,13 @@ $("dMyDay").onclick = () => {
   if (inMyDay(t)) update(t, { myDay: null, myDayOff: dueNow(t) ? today() : t.myDayOff ?? null }); // off for today
   else update(t, { myDay: today(), myDayOff: null });
 };
-// Follow up: a new task in This Week (or this task's list), due the next workday. The task itself stays open.
+// Follow up: a new task in This Week (or this task's list), due in a week. The task itself stays open.
 $("dFollow").onclick = () => {
   const w = sel();
   const week = data.lists.find((l) => l.name.replace(/\s+/g, "").toLowerCase() === "thisweek");
   const f = {
     id: newId(), title: followUpTitle(w.title), listId: week ? week.id : w.listId, steps: [], notes: "",
-    due: nextWorkday(today()), myDay: null, done: false, createdAt: new Date().toISOString(), completedAt: null,
+    due: inAWeek(today()), myDay: null, done: false, createdAt: new Date().toISOString(), completedAt: null,
     followUpOf: w.id,
   };
   data.tasks.push(f);

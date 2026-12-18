@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -153,4 +153,17 @@ test("follow-ups: completing or deleting a task drops its open follow-ups, keeps
   ];
   assert.deepEqual(withoutOpenFollowUps(tasks, ["w"]).map((t) => t.id), ["w", "f2", "g", "x"]);
   assert.deepEqual(withoutOpenFollowUps(tasks, []).map((t) => t.id), ["w", "f1", "f2", "g", "x"]);
+});
+
+test("follow-ups: due in a week (Monday if that's a weekend); the task shows the next one", () => {
+  assert.equal(inAWeek("2026-12-18"), "2026-12-25"); // Fri to Fri
+  assert.equal(inAWeek("2026-12-19"), "2026-12-28"); // Sat to Mon
+  assert.equal(inAWeek("2026-12-28"), "2027-01-04");
+  const tasks = [
+    { id: "f1", followUpOf: "w", done: false, due: "2026-12-30" }, { id: "f2", followUpOf: "w", done: false, due: "2026-12-24" },
+    { id: "f3", followUpOf: "w", done: true, due: "2026-12-20" }, { id: "f4", followUpOf: "v", done: false, due: null },
+  ];
+  assert.equal(nextFollowUp(tasks, "w"), "2026-12-24");
+  assert.equal(nextFollowUp(tasks, "v"), "");
+  assert.equal(nextFollowUp(tasks, "x"), null);
 });

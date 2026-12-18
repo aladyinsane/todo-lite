@@ -19,7 +19,7 @@ Next time you open the page, click **Open** and allow access in Edge's prompt. I
 - **Lists** are in the sidebar. Add one with **+ New list**. Drag a list to reorder (or select it and press Alt+Up or Alt+Down). Tasks added in My Day, Planned or a tag view go to the top list. Drag a task onto a list to move it there.
 - **My Day** shows what you added to it, plus open tasks due today or overdue. A task you add stays until you remove it or complete it. A due task you remove comes back the next morning.
 - **Hours**: end a title with an estimate such as `(~3h)` or `(~30m)`. The header shows the total for the open tasks in view, and how many have no estimate.
-- **Follow up** (task pane) makes "Follow up: <task> (~15m)" with the same tags, in This Week (or the task's own list), due the next workday so it lands in My Day. The follow-up links back to its task, and the task lists its follow-ups. Completing a follow-up leaves the task open. Completing or deleting the task deletes its open follow-ups; done ones stay.
+- **Follow up** (task pane) makes "Follow up: <task> (~15m)" with the same tags, in This Week (or the task's own list), due in a week (Monday if that's a weekend) so it lands in My Day then. The follow-up links back to its task. The task lists its follow-ups, and its row shows the next follow-up date. Completing a follow-up leaves the task open. Completing or deleting the task deletes its open follow-ups; done ones stay.
 - **Copy for Copilot** (sidebar) copies the weekly review prompt and your open tasks. Paste it into Copilot Chat; see `docs/reviews.md`.
 - **Planned** shows every task with a due date.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
