@@ -6,9 +6,12 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
+- Merge PR #10 (v8), then try the reviews at work.
+- OK or change the follow-up design (step 5): a Follow up button makes "Follow up: <task>" in This Week, due next workday, linked back.
+
 ## In progress
 
-- Build v8 in PR #10 on branch `v8` (OK'd 2026-12-18; steps 1 to 4 built, qa-peer checking): habits get the help they need. Steps, each with a check:
+- Build v8 in PR #10 on branch `v8` (OK'd 2026-12-18; built, qa-peer passed, its fixes pushed): habits get the help they need. Steps, each with a check:
   1. Done: My Day keeps a task until it is removed or done. Check: add a task to My Day, change the clock to tomorrow, it is still there.
   2. Done: Hours: `(~3h)` at the end of a title is the estimate; My Day and each list show the total of open tasks. Check: 2h and 1.5h tasks show "About 3.5 h".
   3. Done: "Copy for Copilot" button: copies the weekly prompt plus open tasks (list, title, steps, due, hours) as text. Check: paste into Notepad, it reads cleanly.
