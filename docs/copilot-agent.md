@@ -20,7 +20,7 @@ These steps follow Microsoft's Agent Builder docs and are not tried at work yet;
 3. Click **Copy** on the box. In todo-lite, open Inbox (not My Day or Planned, which would put every task there), click **+ Add a task** and press Ctrl+V. Each task arrives with its steps.
 4. Copy the sticky again, paste it into the Notes of the task it is most about, then delete the sticky.
 
-**One task you already have:** type `Task:` and its title, paste your notes, press Enter. Click **Copy**, open the task in todo-lite, click **+ Add step** and press Ctrl+V. Add the hours to the title, such as `(~3h)`.
+**One task you already have:** type `Task:` and its title, paste your notes, press Enter. Click **Copy**, open the task in todo-lite, click **+ Add step** and press Ctrl+V.
 
 Too big or too vague? Reply "smaller" or add what you know, such as "due Friday".
 
