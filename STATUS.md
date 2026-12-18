@@ -6,13 +6,11 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Merge PR #11 (v9). Then copy `tasks.html` to work, set up the two Outlook review events from `docs/reviews.md`, and try them for a week.
+- Copy `tasks.html` to work, set up the two Outlook review events from `docs/reviews.md`, and try them for a week.
 
 ## In progress
 
-- Build v9 in PR #11 on branch `v9` (OK'd 2026-12-18, same list chosen; built, qa-peer passed, its fix pushed): two fixes. Steps, each with a check:
-  1. Done: Follow up puts the new task in the waiting task's own list Check: Follow up on a Waiting On task lands in Waiting On.
-  2. Done: Drag a task up or down to reorder it in a list or My Day; Alt+Up / Alt+Down does the same. Check: drag the third task to the top; it stays there after a reload.
+Nothing.
 
 ## Ready
 
@@ -23,6 +21,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-18: v9 merged (PR #11, Lauren): follow-ups go in their task's own list; drag tasks (or Alt+Up / Alt+Down) to reorder in a list or My Day, one shared order. qa-peer passed; its fix made. Branch and worktree deleted.
 - 2026-12-18: v8 merged (PR #10, ab94f74, Lauren): My Day keeps tasks until removed or done; `(~3h)` estimates with hours totals; Copy for Copilot (Lauren: the output "is good"); Follow up button (due in a week, same tags, listed under its task with the next date on its row, removed with it); `docs/reviews.md` for the morning and weekly reviews. qa-peer passed each round; its fixes made. Branch and worktree deleted.
 - 2026-12-17: Tried at work: the agent and both jobs (a meeting's Teams chat plus notes, and `Task:`) worked well. Lauren's real worry is losing context, not missing tasks; the agent stays paste-only.
 - 2026-12-17: v7 merged (PR #9): the agent turns scattered meeting notes into tasks, with steps only where needed and a "Not sure" list; pasting into "+ Add a task" adds the tasks with their steps. qa-peer passed; its 2 doc fixes made. Branch and worktree deleted.
