@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -90,4 +90,37 @@ test("tasks: titles that start with numbers or dashes stay tasks", () => {
   assert.deepEqual(taskLines("2026 budget\n-5 degrees check\n1.5 hours of review"), [
     { title: "2026 budget", steps: [] }, { title: "-5 degrees check", steps: [] }, { title: "1.5 hours of review", steps: [] },
   ]);
+});
+
+test("hours: the estimate in a title", () => {
+  assert.equal(hoursOf("Draft the dashboard (~3h)"), 3);
+  assert.equal(hoursOf("Review (~1.5 h) #q1"), 1.5);
+  assert.equal(hoursOf("Call Sam (~30m)"), 0.5);
+  assert.equal(hoursOf("Call Sam (~2 hours)"), 2);
+  assert.equal(hoursOf("1.5 hours of review"), null);
+  assert.equal(hoursOf("Plan (3h)"), null);
+});
+
+test("hours: the total line counts tasks with no estimate", () => {
+  assert.equal(hoursLine([{ title: "A (~2h)" }, { title: "B (~1.5h)" }]), "About 3.5 h");
+  assert.equal(hoursLine([{ title: "A (~2h)" }, { title: "B" }, { title: "C" }]), "About 2 h · 2 not estimated");
+  assert.equal(hoursLine([{ title: "B" }]), "");
+  assert.equal(hoursLine([]), "");
+});
+
+test("copy for Copilot: prompt, then open tasks by list with steps, due date and a short note", () => {
+  const lists = [{ id: "l1", name: "Inbox" }, { id: "l2", name: "Later" }, { id: "l3", name: "This Week" }];
+  const tasks = [
+    { listId: "l3", title: "Draft dashboard (~3h)", due: "2026-12-19", done: false, notes: "Sam wants\n5 measures",
+      steps: [{ title: "List measures", done: true }, { title: "Sketch", done: false }] },
+    { listId: "l1", title: "Email Dana", due: null, done: false, notes: "x".repeat(250), steps: [] },
+    { listId: "l1", title: "Old one", due: null, done: true, notes: "", steps: [] },
+  ];
+  const text = copilotText(lists, tasks, "2026-12-18");
+  assert.ok(text.startsWith("Below is my to-do list"));
+  const after = text.slice(text.indexOf("My tasks on 2026-12-18:"));
+  assert.equal(after, [
+    "My tasks on 2026-12-18:", "", "## Inbox", "- Email Dana", "  Note: " + "x".repeat(200) + "...",
+    "", "## This Week", "- Draft dashboard (~3h) [due 2026-12-19]", "  - [x] List measures", "  - [ ] Sketch", "  Note: Sam wants 5 measures",
+  ].join("\n"));
 });

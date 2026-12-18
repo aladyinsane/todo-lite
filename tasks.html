@@ -47,7 +47,9 @@
   #newList { padding: 8px 20px; }
   #newList input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #newList input::placeholder { color: var(--accent); }
-  #fileStatus { margin-top: auto; padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
+  #copyLine { margin-top: auto; padding: 6px 16px; }
+  #copyLine .linkBtn { font-size: 12px; color: var(--accent); }
+  #fileStatus { padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
   #fileStatus.error { color: var(--danger); }
   #backupLine { padding: 0 20px 10px; font-size: 12px; color: var(--muted); }
   #backupLine.error { color: var(--danger); }
@@ -144,6 +146,7 @@
     <form id="newList"><input placeholder="+ New list" aria-label="New list"></form>
     <hr>
     <nav id="tagNav"></nav>
+    <div id="copyLine"><button class="linkBtn" id="copyBtn" title="Copies the weekly review prompt and your open tasks, to paste into Copilot">Copy for Copilot</button></div>
     <div id="fileStatus"></div>
     <div id="backupLine"><span id="backupText"></span> <button class="linkBtn" id="backupBtn"></button></div>
     <div id="version"></div>
@@ -231,7 +234,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v7 · 2026-12-17";
+const VERSION = "v8 · 2026-12-18";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -409,6 +412,41 @@ function taskLines(text) {
     else tasks.push({ title, steps: [], indent, bullet });
   }
   return tasks.map(({ title, steps }) => ({ title, steps }));
+}
+// The estimate in a title: "(~3h)", "(~1.5 h)" or "(~30m)", in hours; null if none.
+function hoursOf(title) {
+  const m = /\(~\s*(\d+(?:\.\d+)?)\s*(h|m)\w*\s*\)/i.exec(title);
+  return m ? (m[2].toLowerCase() === "m" ? Number(m[1]) / 60 : Number(m[1])) : null;
+}
+// "About 3.5 h" for the open tasks given, and how many have no estimate.
+function hoursLine(tasks) {
+  const hs = tasks.map((t) => hoursOf(t.title));
+  const known = hs.filter((h) => h != null);
+  if (!known.length) return "";
+  const total = Math.round(known.reduce((a, b) => a + b, 0) * 10) / 10;
+  const missing = hs.length - known.length;
+  return `About ${total} h` + (missing ? ` · ${missing} not estimated` : "");
+}
+// The weekly prompt and the open tasks as plain text, for pasting into Copilot.
+const COPILOT_PROMPT = `Below is my to-do list, copied from my to-do app. Compare it with my Outlook email, Teams chats and calendar from the last 7 days. Use only items addressed to me. Reply with these three parts and nothing else:
+1. Missing: things someone asked me to do, or I said I would do, that are not on my list. For each, the sender, date and a short quote. Then one plain text code block with a task title for each, one per line, verb first, ending with an hours guess such as (~2h), so I can paste them into my app.
+2. Update: tasks that look done, changed or have a new date, each with the message that shows it.
+3. Hours: for each open task with no (~Nh) in its title, the title with a guess added, such as "Draft the Q1 summary (~3h)". Base guesses on similar work you can see; say "rough" if you can't.
+Don't list tasks that need nothing.`;
+function copilotText(lists, tasks, date) {
+  const out = [COPILOT_PROMPT, "", `My tasks on ${date}:`];
+  for (const l of lists) {
+    const open = tasks.filter((t) => t.listId === l.id && !t.done);
+    if (!open.length) continue;
+    out.push("", "## " + l.name);
+    for (const t of open) {
+      out.push("- " + t.title + (t.due ? ` [due ${t.due}]` : ""));
+      for (const st of t.steps) out.push(`  - [${st.done ? "x" : " "}] ${st.title}`);
+      const note = t.notes.replace(/\s+/g, " ").trim();
+      if (note) out.push("  Note: " + (note.length > 200 ? note.slice(0, 200) + "..." : note));
+    }
+  }
+  return out.join("\n");
 }
 // ==DATA END==
 
@@ -997,13 +1035,16 @@ let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
 const taskById = (id) => data.tasks.find((t) => t.id === id);
-// My Day: tasks added to it today, plus open tasks due today or overdue (worked out, not saved),
-// plus those due tasks once completed today, so they show under Completed.
+// My Day: tasks added to it (they stay until removed or completed), plus open tasks due today or
+// overdue (worked out, not saved); completed ones show under Completed on the day they were completed.
 const dueNow = (t) => !!t.due && t.due <= today();
-const addedToday = (t) => t.myDay === today();
+// Before v8 a task added to My Day left it at midnight; those older additions stay off.
+const MY_DAY_KEEPS_FROM = "2026-12-18";
+const addedToMyDay = (t) => !!t.myDay && (t.myDay >= MY_DAY_KEEPS_FROM || t.myDay === today());
+const doneToday = (t) => !!t.completedAt && dateStr(new Date(t.completedAt)) === today();
 // A due task is in My Day by default; removing it sets myDayOff to today, so it is off for today only.
 const dueInDay = (t) => dueNow(t) && t.myDayOff !== today();
-const inMyDay = (t) => addedToday(t) || (dueInDay(t) && (!t.done || (t.completedAt && dateStr(new Date(t.completedAt)) === today())));
+const inMyDay = (t) => (addedToMyDay(t) || dueInDay(t)) && (!t.done || doneToday(t));
 
 // A tag is # followed by letters (any language), digits, _ or -, at the start or after a space. Matching ignores case.
 const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
@@ -1173,7 +1214,7 @@ function taskRow(t, showList = view.type !== "list") {
   check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
   const meta = el("div", { className: "meta" });
   if (showList) meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
-  if (addedToday(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
+  if (addedToMyDay(t) && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
   if (t.recurrence && !t.done) meta.append(el("span", { textContent: "\u{1F501} " + Recur.describe(t.recurrence), title: "Repeats" }));
@@ -1192,12 +1233,13 @@ function renderMain() {
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
   $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
-  $("viewSub").textContent = view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "";
   $("renameList").hidden = $("deleteList").hidden = !isList;
   $("addTask").hidden = view.type === "search";
 
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
+  const sub = [view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "", hoursLine(open)];
+  $("viewSub").textContent = sub.filter(Boolean).join(" · ");
   const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
   if (view.type === "tag" || view.type === "untagged" || view.type === "search") {
     // Group open tasks under a header for each list, in sidebar order.
@@ -1513,6 +1555,16 @@ $("rForm").onsubmit = (e) => {
 };
 
 $("version").textContent = VERSION;
+$("copyBtn").onclick = async () => {
+  const text = copilotText(data.lists, data.tasks, today());
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    // Some pages may not use the clipboard API; copy through a hidden text box instead.
+    const ta = el("textarea", { value: text }); document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  $("copyBtn").textContent = "Copied: paste into Copilot";
+  setTimeout(() => { $("copyBtn").textContent = "Copy for Copilot"; }, 2500);
+};
 start();
 </script>
 </body>
