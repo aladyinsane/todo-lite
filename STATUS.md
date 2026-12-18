@@ -8,6 +8,12 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
+- Build v8 in one PR on branch `v8` (OK'd 2026-12-18): habits get the help they need. Steps, each with a check:
+  1. My Day keeps a task until it is removed or done. Check: add a task to My Day, change the clock to tomorrow, it is still there.
+  2. Hours: `(~3h)` at the end of a title is the estimate; My Day and each list show the total of open tasks. Check: 2h and 1.5h tasks show "About 3.5 h".
+  3. "Copy for Copilot" button: copies the weekly prompt plus open tasks (list, title, steps, due, hours) as text. Check: paste into Notepad, it reads cleanly.
+  4. Agent doc: each task gets an hours guess. New `docs/reviews.md`: morning and weekly reviews for Outlook events. Check: each fits one screen.
+
 ## Ready
 
 - Make long step titles wrap in the detail pane, as task titles do since v4; now they are cut off.
