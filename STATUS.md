@@ -6,7 +6,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Merge PR #10 (v8) once the qa-peer check of the follow-up date passes, then set up the two Outlook review events from `docs/reviews.md` and try them at work.
+- Merge PR #10 (v8; qa-peer passed, its fixes pushed), then set up the two Outlook review events from `docs/reviews.md` and try them at work.
 
 ## In progress
 
