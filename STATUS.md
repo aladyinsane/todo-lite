@@ -10,7 +10,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## In progress
 
-- v10 is built in PR #12: nested follow-ups with "Done, again in a week", no manual hours, backups only in the local folder (7 days), wrapping steps, reviews driven by app views. qa-peer passed all five steps; a re-check of its one fix (59c7565, follow-ups move with their task) is running. On merge, update the summary line above (backups are local now).
+- v10 is built in PR #12: nested follow-ups with "Done, again in a week", no manual hours, backups only in the local folder (7 days), wrapping steps, reviews driven by app views. qa-peer passed all five steps, and its one fix (59c7565, follow-ups move with their task) passed a re-check. On merge, update the summary line above (backups are local now).
 
 ## Ready
 
