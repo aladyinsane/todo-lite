@@ -6,7 +6,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- Copy `tasks.html` (v10) to work, set up the four lists and the two Outlook review events from `docs/reviews.md`, and try them for a week.
+- At work: Copy `tasks.html` (v10) to work, set up the four lists and the two Outlook review events from `docs/reviews.md`, and try them for a week.
 
 ## In progress
 
