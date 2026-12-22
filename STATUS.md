@@ -6,11 +6,11 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- At work: Copy `tasks.html` (v10) to work, set up the four lists and the two Outlook review events from `docs/reviews.md`, and try them for a week.
+None.
 
 ## In progress
 
-Nothing.
+- At work: Lauren is trying v10 with the daily and weekly reviews from `docs/reviews.md`. Both reviews done 2026-12-21, with Copilot. Next: after about a week (2026-12-28), Lauren says what got in the way.
 
 ## Ready
 
