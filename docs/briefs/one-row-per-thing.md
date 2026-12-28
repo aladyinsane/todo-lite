@@ -18,6 +18,6 @@
 - [ ] Hours are gone from the app, the Copilot prompt and the docs.
 
 **Parts**
-1. Shorter reviews, for the trial.
-2. A week's trial at work, set up by hand in the current app (v10).
-3. Remove hours from the app, make the Copy for Copilot prompt fit one row per thing, and cut whatever the trial shows isn't used.
+1. Shorter reviews and a Copy for Copilot prompt that fits, for the trial.
+2. A week's trial at work, set up by hand in v11.
+3. Remove hours from the app, and cut whatever the trial shows isn't used.

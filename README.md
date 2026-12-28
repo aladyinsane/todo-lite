@@ -20,14 +20,14 @@ Next time you open the page, click **Open** and allow access in Edge's prompt.
 - **My Day** shows what you added to it, plus open tasks due today or overdue. A task you add stays until you remove it or complete it. A due task you remove comes back the next morning.
 - **Hours** (going away, see `docs/briefs/one-row-per-thing.md`): if any title has a guess such as `(~3h)`, the header shows a total.
 - **Follow up** (task pane) makes a follow-up for a task you're waiting on, in the same list, due in a week (Monday if that's a weekend) so it lands in My Day then. In that list it sits under its task as "↪ Follow up"; in My Day and elsewhere it shows as "↪ <task>". After you nudge, click **Done, again in a week**: it completes the follow-up and makes the next one. Completing a follow-up never completes its task. Completing or deleting the task deletes its open follow-ups; done ones stay.
-- **Copy for Copilot** (sidebar) copies a prompt and your open tasks. Paste it into Copilot Chat to catch asks you missed; see `docs/reviews.md`.
+- **Copy for Copilot** (sidebar) copies a prompt and your open tasks. Paste it into Copilot Chat to catch asks you missed and rows that changed; it expects the four lists in `docs/reviews.md`.
 - **Planned** shows every task with a due date.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
 - **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.
 - **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
 - **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one.
 - Click a task to see its steps, notes, due date, list and repeat. Click a step to edit it (Esc cancels). Paste several lines into **+ Add step** to add one step per line; list markers such as `-` or `1.` are dropped. Paste several lines into **+ Add a task** to add one task per line; a line starting with `-` under a task becomes one of its steps. Drag the pane's left edge to make it wider; double-click the edge to reset.
-- **Version**: the bottom of the sidebar shows the version, such as `v10 · 2026-12-18`. Compare it with this repo to see if the copy at work is current.
+- **Version**: the bottom of the sidebar shows the version, such as `v11 · 2026-12-28`. Compare it with this repo to see if the copy at work is current.
 
 ## If something goes wrong
 

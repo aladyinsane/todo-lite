@@ -118,14 +118,14 @@ test("copy for Copilot: prompt, then open tasks by list with steps, due date and
   const tasks = [
     { listId: "l3", title: "Draft dashboard (~3h)", due: "2026-12-19", done: false, notes: "Sam wants\n5 measures",
       steps: [{ title: "List measures", done: true }, { title: "Sketch", done: false }] },
-    { listId: "l1", title: "Email Dana", due: null, done: false, notes: "x".repeat(250), steps: [] },
+    { listId: "l1", title: "Email Dana", due: null, done: false, notes: "x".repeat(450), steps: [] },
     { listId: "l1", title: "Old one", due: null, done: true, notes: "", steps: [] },
   ];
   const text = copilotText(lists, tasks, "2026-12-18");
-  assert.ok(text.startsWith("Below is my to-do list"));
+  assert.ok(text.startsWith("Below is everything I'm keeping track of"));
   const after = text.slice(text.indexOf("My tasks on 2026-12-18:"));
   assert.equal(after, [
-    "My tasks on 2026-12-18:", "", "## Inbox", "- Email Dana", "  Note: " + "x".repeat(200) + "...",
+    "My tasks on 2026-12-18:", "", "## Inbox", "- Email Dana", "  Note: " + "x".repeat(400) + "...",
     "", "## This Week", "- Draft dashboard (~3h) [due 2026-12-19]", "  - [x] List measures", "  - [ ] Sketch", "  Note: Sam wants 5 measures",
   ].join("\n"));
 });
