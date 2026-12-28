@@ -48,13 +48,13 @@ Put its next action in the title. Still fuzzy? Then the next action is `work out
 3. Pick the one main thing from My move and add it to My Day. Does its title still say the right next action? When will you do it?
 ```
 
-During the day, a new ask is one row in My move. When you stop work on something, change the next action in its title. When you hand it off, move it to With someone and click Follow up.
+During the day, a new ask is one row in My move. When you stop work on something, change the next action in its title. When you hand it off, change the title to who you're waiting on, move it to With someone, then click Follow up.
 
 ## Weekly review (Monday, 15 minutes)
 
 ```text
 1. Copy for Copilot (bottom of the sidebar): paste it into Copilot Chat (Work). Add the asks you missed that are worth tracking, and update what changed.
 2. My move: still yours? Could someone else or an agent do it? Hand it off, move it to Later, or delete it.
-3. With someone: arrived? Complete it, or complete its follow-up and move it to My move. No follow-up under it? Click Follow up.
+3. With someone: arrived? Complete it, or complete its follow-up, move it to My move and change its title to your next action. No follow-up under it? Click Follow up.
 4. Later: move up what's next. Delete what no longer matters.
 ```
