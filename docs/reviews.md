@@ -38,8 +38,8 @@ During the day, a new ask is one row in My move. When you stop work on something
 ## Weekly review (Monday, 15 minutes)
 
 ```text
-1. My move: still yours? Could someone else or an agent do it? Hand it off, move it to Later, or delete it.
-2. With someone: arrived? Complete it, or complete its follow-up and move it to My move. No follow-up under it? Click Follow up.
-3. Later: move up what's next. Delete what no longer matters.
-4. Optional: Copy for Copilot, to catch asks you missed. Add only the ones worth tracking, and skip its hour guesses.
+1. Copy for Copilot (bottom of the sidebar): paste it into Copilot Chat. Add the asks you missed that are worth tracking, and update what changed. Skip its hour guesses.
+2. My move: still yours? Could someone else or an agent do it? Hand it off, move it to Later, or delete it.
+3. With someone: arrived? Complete it, or complete its follow-up and move it to My move. No follow-up under it? Click Follow up.
+4. Later: move up what's next. Delete what no longer matters.
 ```

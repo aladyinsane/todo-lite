@@ -2,11 +2,11 @@ Tier: Active
 
 # todo-lite: status
 
-A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to a `backups` folder next to it. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent that breaks one thing into steps (`docs/copilot-agent.md`).
+A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to a `backups` folder next to it. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: Copy for Copilot, pasted into Copilot Chat in the weekly review (`docs/reviews.md`).
 
 ## Waiting on Lauren
 
-- At work: Set up the four lists from `docs/reviews.md` (about 30 minutes), paste the new steps into the two Outlook events, and replace the Break it down agent's instructions from `docs/copilot-agent.md`. Check: every thing you're tracking is one row, and Inbox is gone.
+- At work: Set up the four lists from `docs/reviews.md` (about 30 minutes) and paste the new steps into the two Outlook events. Check: every thing you're tracking is one row, and Inbox is gone.
 
 ## In progress
 
@@ -16,12 +16,12 @@ Brief: `docs/briefs/one-row-per-thing.md`.
 
 ## Ready
 
-- After the trial: Remove hours from the app, the Copy for Copilot prompt and the README, plus whatever the trial shows isn't used. Check: nothing Lauren used is gone, and tests pass.
+- After the trial: Remove hours from the app and the README, make the Copy for Copilot prompt fit one row per thing (who has the next move, no hours), and cut whatever the trial shows isn't used. Check: nothing Lauren used is gone, and tests pass.
 - After the trial, if it bothers Lauren: Make a repeating task skip the dates already missed. Today a weekday reminder left for a week needs a tick per missed day. Check: one tick brings it to the next date that isn't past.
 
 ## Done
 
-- 2026-12-28: The v10 trial showed the lists take too much upkeep (Lauren). New plan OK'd: one row per thing, sorted by who has the next move; Recurring stays; no hours.
+- 2026-12-28: The v10 trial showed the lists take too much upkeep (Lauren). New plan OK'd: one row per thing, sorted by who has the next move; Recurring stays; no hours; no Break it down agent; Copy for Copilot stays.
 - 2026-12-18: v10 merged (PR #12, 82c1d2f, Lauren): follow-ups sit under their task with "Done, again in a week" and move with it; no manual hours; backups only in the local folder, 7 days; long steps wrap; `docs/reviews.md` driven by app views. qa-peer passed all five steps; its one fix (follow-ups move with their task) passed a re-check. Renaming follow-ups left out until use shows a need. Branch and worktree deleted.
 - 2026-12-18: Friction review (report only). Lauren chose: follow-ups nested under their task, no manual hours, backups only in the local folder, app views drive the reviews (now v10, above). Cut: Alt+Up / Alt+Down focus after a click, the two PR #6 nits, the "always `.\backups`" decision (replaced by v10 step 3).
 
