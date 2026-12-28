@@ -130,6 +130,12 @@ test("copy for Copilot: prompt, then open tasks by list with steps, due date and
   ].join("\n"));
 });
 
+test("copy for Copilot: a note of 400 characters stays whole, 401 is cut", () => {
+  const noteOf = (n) => copilotText([{ id: "l1", name: "My move" }], [{ listId: "l1", title: "A", due: null, done: false, notes: "x".repeat(n), steps: [] }], "2026-12-28").split("  Note: ")[1];
+  assert.equal(noteOf(400), "x".repeat(400));
+  assert.equal(noteOf(401), "x".repeat(400) + "...");
+});
+
 test("follow-ups: due the next workday, titled with the task's tags but not its hours", () => {
   assert.equal(nextWorkday("2026-12-17"), "2026-12-18"); // Thu to Fri
   assert.equal(nextWorkday("2026-12-18"), "2026-12-21"); // Fri to Mon

@@ -20,7 +20,7 @@ One row per thing you're keeping track of. The list says who has the next move.
 ## Set up (once, about 30 minutes)
 
 1. Rename This Week to `My move` and Waiting On to `With someone`. Drag My move to the top of the lists. Keep Later and Recurring.
-2. Copy `tasks.json` somewhere safe first. Then go through every list but Recurring. For tasks that belong to the same thing, keep one row, put what matters from the others in its note, and delete the others (their steps and follow-ups go too).
+2. Copy `tasks.json` somewhere safe first. Then go through every list but Recurring. For tasks that belong to the same thing, keep one row, put what matters from the others in its note (`Where I am:` and `Next:` first), and delete the others (their steps and follow-ups go too).
 3. Drag what's left in Inbox to a list. Then delete Inbox. That also deletes its completed tasks for good, so first open **Completed** there and move any you want to keep.
 4. In Recurring, check that every task has a due date. Without one it never shows up in My Day.
 5. In Outlook, replace the text of your two review events with the steps below.
