@@ -28,7 +28,7 @@ Put its next action in the title. Still fuzzy? Then the next action is `work out
 
 **Steps:** add them only when you start working on the thing. If it has a `STATUS.md`, the steps go there, not here.
 
-**Does it get a `STATUS.md`?** Yes if it has a folder and will last more than a few days, code or not. If not, the row is enough. The agent you work with keeps it up to date and gives you the next action for the title. If there's no agent, skip the file. Put its folder in the row's note.
+**Does it get a `STATUS.md`?** Yes if it has a folder, will last more than a few days, and an agent works on it with you, code or not. The agent keeps the file current and gives you the next action for the title when you stop. Put the folder's path in the row's note. Everything else: the row is enough.
 
 **Scheduled project work**, such as a monthly report, goes in Recurring too. Put its usual steps in the task; they come back unticked each time.
 
