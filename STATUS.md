@@ -6,18 +6,22 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-None.
+- At work: Set up the four lists from `docs/reviews.md` (about 30 minutes), paste the new steps into the two Outlook events, and replace the Break it down agent's instructions from `docs/copilot-agent.md`. Check: every thing you're tracking is one row, and Inbox is gone.
 
 ## In progress
 
-- At work: Lauren is trying v10 with the daily and weekly reviews from `docs/reviews.md`. Both reviews done 2026-12-21, with Copilot. Next: after about a week (2026-12-28), Lauren says what got in the way.
+Brief: `docs/briefs/one-row-per-thing.md`.
+
+- Try one row per thing at work for a week, in the current app (v10). Check: Lauren can say where everything stands without opening anything but todo-lite and the `STATUS.md` files it points to. Afterwards Lauren says what got in the way.
 
 ## Ready
 
-Nothing.
+- After the trial: Remove hours from the app, the Copy for Copilot prompt and the README, plus whatever the trial shows isn't used. Check: nothing Lauren used is gone, and tests pass.
+- After the trial, if it bothers Lauren: Make a repeating task skip the dates already missed. Today a weekday reminder left for a week needs a tick per missed day. Check: one tick brings it to the next date that isn't past.
 
 ## Done
 
+- 2026-12-28: The v10 trial showed the lists take too much upkeep (Lauren). New plan OK'd: one row per thing, sorted by who has the next move; Recurring stays; no hours.
 - 2026-12-18: v10 merged (PR #12, 82c1d2f, Lauren): follow-ups sit under their task with "Done, again in a week" and move with it; no manual hours; backups only in the local folder, 7 days; long steps wrap; `docs/reviews.md` driven by app views. qa-peer passed all five steps; its one fix (follow-ups move with their task) passed a re-check. Renaming follow-ups left out until use shows a need. Branch and worktree deleted.
 - 2026-12-18: Friction review (report only). Lauren chose: follow-ups nested under their task, no manual hours, backups only in the local folder, app views drive the reviews (now v10, above). Cut: Alt+Up / Alt+Down focus after a click, the two PR #6 nits, the "always `.\backups`" decision (replaced by v10 step 3).
 

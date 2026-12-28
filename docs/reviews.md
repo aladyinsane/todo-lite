@@ -1,36 +1,44 @@
-# Reviews
+# Lists and reviews
 
-Two short reviews keep the lists honest so you don't have to scan them all day. Each step opens one view in todo-lite and says what to do there.
+One row per thing you're keeping track of. The list says who has the next move.
 
-## Set up (once)
+| List | What goes in it |
+|---|---|
+| My move | You have to do something. New things land here. |
+| With someone | A person or an agent has it. |
+| Later | Not now. You look once a week. |
+| Recurring | Anything on a schedule. Don't open it: tasks show up in My Day when due. |
 
-1. In todo-lite, make four lists: Inbox, This Week, Waiting On, Later. Drag Inbox to the top: tasks added in My Day or Planned land in the top list.
-2. In Outlook, make two recurring events, one for each review below, and paste its steps into the event's body.
+**In a row's note:** `Where I am:` and `Next:`, one line each. If the project has a `STATUS.md`, write `See STATUS:` and its folder instead.
 
-## Morning review (every workday, 15 minutes, before your first meeting)
+**Steps:** add them only when you start working on the thing. If it has a `STATUS.md`, the steps go there, not here.
+
+**Does it get a `STATUS.md`?** Yes if it has a folder and will last more than a few days, code or not. If not, the row's note is enough.
+
+**Scheduled project work**, such as a monthly report, goes in Recurring too. Put its usual steps in the task; they come back unticked each time.
+
+## Set up (once, about 30 minutes)
+
+1. Rename This Week to `My move` and Waiting On to `With someone`. Drag My move to the top of the lists. Keep Later and Recurring.
+2. Copy `tasks.json` somewhere safe first. Then go through My move and Inbox. For tasks that belong to the same thing, keep one row, put what matters from the others in its note, and delete the others.
+3. Drag what's left in Inbox to a list. Delete Inbox only when it's empty: deleting a list deletes its tasks.
+4. In Outlook, replace the text of your two review events with the steps below.
+
+## Morning review (5 minutes)
 
 ```text
-1. Outlook, Flagged: reply now if it's quick. Bigger work: add it in todo-lite Inbox, then unflag.
-2. My Day: for each task left from yesterday, keep it, move it or complete it.
-   "↪ <task>" is a follow-up: send the nudge, then click "Done, again in a week".
-   It arrived? Click For: to open the task and complete it.
-3. Inbox: today's work goes to My Day, the rest to This Week or Later.
-   Waiting on someone? Move it to Waiting On and click Follow up. Fuzzy? Break it down with Task:.
-4. Planned: anything due in the next few days and not in My Day? Add it, or change its date.
-5. This Week: add up to 3 to My Day.
-6. My Day: open the top task, read its Notes and do its first step.
+1. Outlook, Flagged: reply if it's quick. If not, add a row to My move and unflag.
+2. My Day: do or nudge the small things that are due.
+3. Pick the one main thing from My move and add it to My Day. When will you do it?
 ```
 
-Between meetings: open My Day and do the next step of the top task. A new ask goes in Inbox.
+During the day, a new ask is one row in My move. When you stop work on something, update `Where I am:` and `Next:`. When you hand it off, move it to With someone and click Follow up.
 
-## Weekly review (Monday morning, 30 minutes)
+## Weekly review (Monday, 15 minutes)
 
 ```text
-1. Copy for Copilot (bottom of the sidebar): paste into Copilot Chat (Work) and send.
-2. Inbox: copy Copilot's box of missing tasks, click + Add a task, press Ctrl+V.
-3. Search: find each task Copilot says is done or changed, and complete, change or move it.
-4. Waiting On: arrived? Complete it. No "↪ Follow up" under it? Click Follow up.
-5. Later: move what's due soon to This Week. Delete what no longer matters.
-6. This Week: more than the week holds? Move some to Later, or tell someone.
-7. Do the morning review.
+1. My move: still yours? Could someone else or an agent do it? Hand it off, move it to Later, or delete it.
+2. With someone: arrived? Move it to My move or complete it. No follow-up under it? Click Follow up.
+3. Later: move up what's next. Delete what no longer matters.
+4. Optional: Copy for Copilot, to catch asks you missed. Add only the ones worth tracking.
 ```
