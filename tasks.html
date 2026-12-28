@@ -443,11 +443,11 @@ const COPILOT_PROMPT = `Below is everything I'm keeping track of at work, copied
 - With someone: I'm waiting on a person or an AI agent. "Follow up:" rows are my reminders to nudge them.
 - Later: not now.
 - Recurring: routine reminders. Leave these out unless someone asks for something new or changes a date.
-Lines with [ ] or [x] under a row are its steps. A note may say where I am and what's next.
+Lines with [ ] or [x] under a row are its steps. A title is usually the thing, a colon, then the next action.
 
 Compare it with my Outlook email, Teams chats and calendar from the last 7 days. Use only items addressed to me. Reply with these two parts and nothing else:
-1. Missing: things someone asked me for, or I said I would do, that don't belong to any row. If it's part of a row I have, put it in part 2. Group asks about the same thing. For each, give the sender, date and a short quote. Then one plain text code block with a short name for each thing, one per line, so I can paste them into my app.
-2. Changed: rows where something moved. Say if the next move is now mine or someone else's, if it looks done, or if there's a new date or a new ask. For each, give the row's name, what to change (the list, the date or what's next), and the message that shows it.
+1. Missing: things someone asked me for, or I said I would do, that don't belong to any row. If it's part of a row I have, put it in part 2. Group asks about the same thing. For each, give the sender, date and a short quote. Then one plain text code block with a title for each thing, one per line, written as the thing, a colon, then the next action, so I can paste them into my app.
+2. Changed: rows where something moved. Say if the next move is now mine or someone else's, if it looks done, or if there's a new date or a new ask. For each, give the row's name, what to change (the list, the date or the next action in the title), and the message that shows it.
 Don't guess: if you're not sure, say so. Don't estimate hours. Don't list rows that need nothing.`;
 function copilotText(lists, tasks, date) {
   const out = [COPILOT_PROMPT, "", `My tasks on ${date}:`];

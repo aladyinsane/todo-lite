@@ -21,7 +21,7 @@ Brief: `docs/briefs/one-row-per-thing.md`.
 
 ## Done
 
-- 2026-12-28: The v10 trial showed the lists take too much upkeep (Lauren). New plan OK'd: one row per thing, sorted by who has the next move; Recurring stays; no hours; no Break it down agent; Copy for Copilot stays, with a new prompt (v11) that knows the four lists and reports what is missing and what changed.
+- 2026-12-28: The v10 trial showed the lists take too much upkeep (Lauren). New plan OK'd: one row per thing, sorted by who has the next move; the title says the next action, the only place to log where things are; Recurring stays; no hours; no Break it down agent; Copy for Copilot stays, with a new prompt (v11) that knows the four lists and reports what is missing and what changed.
 - 2026-12-18: v10 merged (PR #12, 82c1d2f, Lauren): follow-ups sit under their task with "Done, again in a week" and move with it; no manual hours; backups only in the local folder, 7 days; long steps wrap; `docs/reviews.md` driven by app views. qa-peer passed all five steps; its one fix (follow-ups move with their task) passed a re-check. Renaming follow-ups left out until use shows a need. Branch and worktree deleted.
 - 2026-12-18: Friction review (report only). Lauren chose: follow-ups nested under their task, no manual hours, backups only in the local folder, app views drive the reviews (now v10, above). Cut: Alt+Up / Alt+Down focus after a click, the two PR #6 nits, the "always `.\backups`" decision (replaced by v10 step 3).
 
