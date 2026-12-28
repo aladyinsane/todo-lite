@@ -20,15 +20,16 @@ One row per thing you're keeping track of. The list says who has the next move.
 ## Set up (once, about 30 minutes)
 
 1. Rename This Week to `My move` and Waiting On to `With someone`. Drag My move to the top of the lists. Keep Later and Recurring.
-2. Copy `tasks.json` somewhere safe first. Then go through My move and Inbox. For tasks that belong to the same thing, keep one row, put what matters from the others in its note, and delete the others.
-3. Drag what's left in Inbox to a list. Delete Inbox only when it's empty: deleting a list deletes its tasks.
-4. In Outlook, replace the text of your two review events with the steps below.
+2. Copy `tasks.json` somewhere safe first. Then go through every list but Recurring. For tasks that belong to the same thing, keep one row, put what matters from the others in its note, and delete the others (their steps and follow-ups go too).
+3. Drag what's left in Inbox to a list. Then delete Inbox. That also deletes its completed tasks for good, so first open **Completed** there and move any you want to keep.
+4. In Recurring, check that every task has a due date. Without one it never shows up in My Day.
+5. In Outlook, replace the text of your two review events with the steps below.
 
 ## Morning review (5 minutes)
 
 ```text
 1. Outlook, Flagged: reply if it's quick. If not, add a row to My move and unflag.
-2. My Day: do or nudge the small things that are due.
+2. My Day: do the small things that are due. For a follow-up, nudge, then click "Done, again in a week".
 3. Pick the one main thing from My move and add it to My Day. When will you do it?
 ```
 
@@ -38,7 +39,7 @@ During the day, a new ask is one row in My move. When you stop work on something
 
 ```text
 1. My move: still yours? Could someone else or an agent do it? Hand it off, move it to Later, or delete it.
-2. With someone: arrived? Move it to My move or complete it. No follow-up under it? Click Follow up.
+2. With someone: arrived? Complete it, or complete its follow-up and move it to My move. No follow-up under it? Click Follow up.
 3. Later: move up what's next. Delete what no longer matters.
-4. Optional: Copy for Copilot, to catch asks you missed. Add only the ones worth tracking.
+4. Optional: Copy for Copilot, to catch asks you missed. Add only the ones worth tracking, and skip its hour guesses.
 ```
