@@ -10,7 +10,7 @@ None.
 
 ## In progress
 
-- At work: Lauren is trying v10 with the daily and weekly reviews from `docs/reviews.md`. Both reviews done 2026-12-21, with Copilot. Next: after about a week (2026-12-28), Lauren says what got in the way.
+- At work: Lauren is trying set times in v10, lists unchanged: plan the day each morning, log status midday and evening. Next: when Lauren is ready, they say how it went.
 
 ## Ready
 
@@ -18,6 +18,7 @@ Nothing.
 
 ## Done
 
+- 2026-12-28: v10 trial feedback (Lauren): too much to keep organized; tasks are at different levels, and the worry is forgetting to log something or where things are. Lauren chose set times to plan and log over changing the app. PR #13 (one row per thing, new Copilot prompt) closed unmerged; branch `one-row-per-thing` kept for reference.
 - 2026-12-18: v10 merged (PR #12, 82c1d2f, Lauren): follow-ups sit under their task with "Done, again in a week" and move with it; no manual hours; backups only in the local folder, 7 days; long steps wrap; `docs/reviews.md` driven by app views. qa-peer passed all five steps; its one fix (follow-ups move with their task) passed a re-check. Renaming follow-ups left out until use shows a need. Branch and worktree deleted.
 - 2026-12-18: Friction review (report only). Lauren chose: follow-ups nested under their task, no manual hours, backups only in the local folder, app views drive the reviews (now v10, above). Cut: Alt+Up / Alt+Down focus after a click, the two PR #6 nits, the "always `.\backups`" decision (replaced by v10 step 3).
 
