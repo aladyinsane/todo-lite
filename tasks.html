@@ -115,8 +115,7 @@
   #addStep input::placeholder { color: var(--accent); }
   #detail label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
   #dLog, #dBack, #dPin.on { color: var(--accent); }
-  #dMyDay { flex: 1; min-width: 0; }
-  #dPin { align-self: center; line-height: 0; }
+  #dPin { line-height: 0; padding: 4px; margin-right: -8px; }
   #dPin.on path { fill: currentColor; }
   #dBack { display: block; max-width: 100%; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #dBack[hidden] { display: none; }
@@ -181,15 +180,13 @@
       <div class="row">
         <button class="check" id="dCheck" aria-label="Complete"></button>
         <textarea id="dTitle" rows="1" aria-label="Title"></textarea>
+        <button class="linkBtn" id="dPin"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 7 4 4H6l4-4z"/><path d="M12 14v7"/></svg></button>
         <button class="linkBtn" id="dClose" aria-label="Close">&#10005;</button>
       </div>
       <ul id="dSteps"></ul>
       <form id="addStep"><input placeholder="+ Add step" aria-label="Add step"></form>
     </div>
-    <div class="card"><div class="row">
-      <button class="wide" id="dMyDay"></button>
-      <button class="linkBtn" id="dPin"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 7 4 4H6l4-4z"/><path d="M12 14v7"/></svg></button>
-    </div></div>
+    <div class="card"><button class="wide" id="dMyDay"></button></div>
     <div class="card">
       <label for="dList">List</label>
       <select id="dList" class="wide"></select>
@@ -1379,7 +1376,7 @@ function renderDetail() {
     }));
   }
   $("dMyDay").textContent = inMyDay(t) ? "★ In Focus (click to remove)" : "★ Add to Focus";
-  $("dMyDay").closest(".card").hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join Focus
+  $("dMyDay").parentElement.hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join Focus
   $("dDue").value = t.due || "";
   $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
   $("rEdit").textContent = t.recurrence ? "Edit" : "Set";
