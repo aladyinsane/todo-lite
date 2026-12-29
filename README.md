@@ -20,7 +20,7 @@ Next time you open the page, click **Open** and allow access in Edge's prompt.
 - **Focus** (called My Day before v11) shows what you added to it, plus open tasks due today or overdue. A task you add stays until you remove it or complete it. A due task you remove comes back the next morning.
 - **Hours**: the Break it down agent ends each title with a guess such as `(~3h)`. The header shows the total for the open tasks in view, and how many have no guess. You don't need to add any.
 - **Follow up** (task pane) makes a follow-up for a task you're waiting on, in the same list, due in a week (Monday if that's a weekend) so it lands in Focus then. In that list it sits under its task as "↪ Follow up"; in Focus and elsewhere it shows as "↪ <task>". After you nudge, click **Done, again in a week**: it completes the follow-up and makes the next one. Completing a follow-up never completes its task. Completing or deleting the task deletes its open follow-ups; done ones stay.
-- **Pin** (top of the task pane) keeps a task open while you look at other lists. Open another task and **Back to pinned** takes you back. Click **Pinned** to unpin it.
+- **Pin** (the pin icon next to the Focus button) keeps a task open while you look at other lists. Open another task and **Back to pinned** takes you back. Click the icon again to unpin it.
 - **+ Log** (above Notes in the task pane) adds a line for today at the top of Notes, `12/29: stopped at . Next: .`, for you to fill in.
 - **Copy for Copilot** (sidebar) copies the weekly review prompt and your open tasks. Paste it into Copilot Chat; see `docs/reviews.md`.
 - **Planned** shows every task with a due date.
