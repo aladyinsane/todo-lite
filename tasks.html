@@ -87,6 +87,7 @@
   .task .body { flex: 1; min-width: 0; }
   .task.done .title { text-decoration: line-through; color: var(--muted); }
   .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
+  .meta svg { vertical-align: -2px; margin-right: 4px; }
   .meta .overdue { color: var(--danger); }
   #completedBox { margin-top: 18px; }
   #archiveBtn { margin: 0 0 6px -8px; font-size: 12px; }
@@ -1288,6 +1289,7 @@ function titleNode(title) {
   return span;
 }
 
+const BELL = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Reminder"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8"/><path d="M10 21h4"/></svg>';
 // sub: a follow-up shown under its task. hasSubs: this task's follow-ups are shown under it, so its row
 // does not repeat their date.
 function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = false } = {}) {
@@ -1298,7 +1300,11 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
   if (addedToMyDay(t) && !t.done && view.type !== "myday") meta.append(el("span", { textContent: "★ Focus" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
-  if (remindPending(t)) meta.append(el("span", { textContent: "Remind " + fmtRemind(t.remind) }));
+  if (remindPending(t)) {
+    const r = el("span", { title: "Reminder", innerHTML: BELL });
+    r.append(fmtRemind(t.remind));
+    meta.append(r);
+  }
   const nf = t.done || hasSubs ? null : nextFollowUp(data.tasks, t.id);
   if (nf != null) meta.append(el("span", { className: nf && nf < today() ? "overdue" : "", textContent: "↪ Follow up " + (nf ? fmtDate(nf) : "(no date)") }));
   if (t.recurrence && !t.done) meta.append(el("span", { textContent: "↻ " + Recur.describe(t.recurrence), title: "Repeats" }));
