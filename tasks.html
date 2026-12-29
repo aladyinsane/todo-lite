@@ -56,6 +56,13 @@
   #fileStatus.error { color: var(--danger); }
   #version { padding: 0 20px 10px; font-size: 11px; color: var(--muted); opacity: .7; }
 
+  /* Reminders that are due, above the list */
+  #reminders { position: sticky; top: -28px; z-index: 1; max-height: 40vh; overflow-y: auto; margin-bottom: 18px; background: var(--accentBg); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 8px 6px 14px; }
+  #reminders[hidden] { display: none; }
+  #reminders .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #reminders .when { flex: none !important; color: var(--muted); }
+  #reminders .linkBtn { color: var(--accent); }
+
   /* Main */
   #main { flex: 1; overflow-y: auto; padding: 28px 40px; }
   #viewHeader { display: flex; align-items: baseline; gap: 12px; }
@@ -80,6 +87,7 @@
   .task .body { flex: 1; min-width: 0; }
   .task.done .title { text-decoration: line-through; color: var(--muted); }
   .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
+  .meta svg { vertical-align: -2px; margin-right: 4px; }
   .meta .overdue { color: var(--danger); }
   #completedBox { margin-top: 18px; }
   #archiveBtn { margin: 0 0 6px -8px; font-size: 12px; }
@@ -114,9 +122,16 @@
   #addStep input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #addStep input::placeholder { color: var(--accent); }
   #detail label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  #dLog, #dBack, #dPin.on { color: var(--accent); }
+  #dPin { line-height: 0; padding: 4px; margin-right: -8px; }
+  #dPin.on path { fill: currentColor; }
+  #dBack { display: block; max-width: 100%; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #dBack[hidden] { display: none; }
+  #dRemindLine { margin-top: 10px; }
+  #dRemindNote { font-size: 12px; color: var(--muted); margin-top: 6px; }
   #dNotes { width: 100%; min-height: 120px; border: 0; resize: vertical; }
   #detail .wide { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); text-align: left; }
-  #detail input[type=date], #detail input[type=number], #detail select { border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--card); }
+  #detail input[type=date], #detail input[type=datetime-local], #detail input[type=number], #detail select { border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--card); }
   #detail select option { background: var(--card); }
   .fld { margin: 8px 0; }
   #detail label.inl { display: inline; font-size: 14px; color: var(--text); margin: 0; }
@@ -156,6 +171,7 @@
   </aside>
 
   <main id="main">
+    <div id="reminders" role="status" hidden></div>
     <div id="viewHeader">
       <h1 id="viewTitle"></h1>
       <span id="viewSub"></span>
@@ -170,25 +186,33 @@
 
   <div id="resizer" hidden title="Drag to resize (double-click to reset)"></div>
   <section id="detail" hidden>
+    <button class="linkBtn" id="dBack" hidden></button>
     <div class="card">
       <div class="row">
         <button class="check" id="dCheck" aria-label="Complete"></button>
         <textarea id="dTitle" rows="1" aria-label="Title"></textarea>
+        <button class="linkBtn" id="dPin"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 7 4 4H6l4-4z"/><path d="M12 14v7"/></svg></button>
         <button class="linkBtn" id="dClose" aria-label="Close">&#10005;</button>
       </div>
       <ul id="dSteps"></ul>
       <form id="addStep"><input placeholder="+ Add step" aria-label="Add step"></form>
     </div>
     <div class="card"><button class="wide" id="dMyDay"></button></div>
-    <div class="card" id="fCard">
-      <div id="fFor">For: <button class="linkBtn" id="fForBtn"></button></div>
-      <div id="fWrap"><label>Follow-ups</label><ul id="fList"></ul></div>
-      <button class="wide" id="dFollow">↪ Follow up</button>
-      <button class="wide" id="dAgain" title="Completes this follow-up and makes the next one, due in a week">✓ Done, again in a week</button>
+    <div class="card">
+      <label for="dList">List</label>
+      <select id="dList" class="wide"></select>
     </div>
     <div class="card">
       <label for="dDue">Due date</label>
       <div class="row"><input type="date" id="dDue"><button class="linkBtn" id="dDueClear">Clear</button></div>
+      <div id="dRemindLine">
+        <button class="linkBtn" id="dRemindAdd">+ Remind me</button>
+        <div id="dRemindSet">
+          <label for="dRemind">Remind me</label>
+          <div class="row"><input type="datetime-local" id="dRemind" max="9999-12-31T23:59"><button class="linkBtn" id="dRemindClear">Clear</button></div>
+          <div id="dRemindNote"></div>
+        </div>
+      </div>
     </div>
     <div class="card">
       <label>Repeat</label>
@@ -218,12 +242,14 @@
         <div class="row"><button type="submit" class="primary">Save</button><button type="button" class="linkBtn" id="rCancel">Cancel</button></div>
       </form>
     </div>
-    <div class="card">
-      <label for="dList">List</label>
-      <select id="dList" class="wide"></select>
+    <div class="card" id="fCard">
+      <div id="fFor">For: <button class="linkBtn" id="fForBtn"></button></div>
+      <div id="fWrap"><label>Follow-ups</label><ul id="fList"></ul></div>
+      <button class="wide" id="dFollow">↪ Follow up</button>
+      <button class="wide" id="dAgain" title="Completes this follow-up and makes the next one, due in a week">✓ Done, again in a week</button>
     </div>
     <div class="card">
-      <label for="dNotes">Notes</label>
+      <div class="row"><label for="dNotes" style="flex:1">Notes</label><button class="linkBtn" id="dLog" title="Adds a dated line at the top of Notes: where you stopped and what is next">+ Log</button></div>
       <textarea id="dNotes" placeholder="Add a note"></textarea>
     </div>
     <div id="detailFoot"><span id="dCreated"></span><button id="dDelete">Delete task</button></div>
@@ -243,7 +269,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v10 · 2026-12-18";
+const VERSION = "v11 · 2026-12-29";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -257,6 +283,10 @@ const dateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const today = () => dateStr(new Date());
 const fmtDate = (s) => new Date(s + "T00:00").toLocaleDateString(undefined,
   { weekday: "short", month: "short", day: "numeric", ...(s.slice(0, 4) !== String(new Date().getFullYear()) && { year: "numeric" }) });
+
+// "3:00 PM" today, "Fri, Jan 8, 3:00 PM" on another day.
+const fmtRemind = (s) => (s.slice(0, 10) === today() ? "" : fmtDate(s.slice(0, 10)) + ", ") +
+  new Date(s).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 // ==RECUR START== (tests/recur.test.mjs loads this block on its own)
 // Recurrence rules, modeled on Outlook Tasks. Dates are "YYYY-MM-DD" strings; math is done in UTC to avoid
@@ -501,13 +531,52 @@ function followUpShown(taskTitle, sub) {
 }
 // When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
 const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
-// Moves task `id` to just before (or after) task `targetId`. One order serves every view, so My Day and the lists stay in step.
+// Moves task `id` to just before (or after) task `targetId`. One order serves every view, so Focus and the lists stay in step.
 function moveTask(tasks, id, targetId, after) {
   const from = tasks.findIndex((t) => t.id === id);
   if (from < 0 || id === targetId || !tasks.some((t) => t.id === targetId)) return tasks;
   const rest = tasks.filter((t) => t.id !== id);
   const to = rest.findIndex((t) => t.id === targetId);
   return [...rest.slice(0, after ? to + 1 : to), tasks[from], ...rest.slice(after ? to + 1 : to)];
+}
+// The Log button: a dated line to fill in goes above the notes, and the cursor goes after "stopped at ".
+// If the top line is today's and still blank, it is used again.
+function addLogLine(notes, date) {
+  const [, m, d] = date.split("-").map(Number);
+  const start = `${m}/${d}: stopped at `, line = start + ". Next: .";
+  const has = notes.split("\n")[0].trimEnd() === line;
+  return { notes: has ? notes : line + (notes ? "\n" + notes : ""), cursor: start.length };
+}
+// The Planned heading a due date goes under. Weeks run Monday to Sunday, and a week wins over the month.
+const PLANNED_GROUPS = ["Overdue", "This Week", "Next Week", "Rest of This Month", "Later"];
+function plannedGroup(due, day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const toSunday = (7 - new Date(y, m - 1, d).getDay()) % 7;
+  const ends = (n) => dateKey(new Date(y, m - 1, d + toSunday + n));
+  if (due < day) return "Overdue";
+  if (due <= ends(0)) return "This Week";
+  if (due <= ends(7)) return "Next Week";
+  return due.slice(0, 7) === day.slice(0, 7) ? "Rest of This Month" : "Later";
+}
+// Reminders: remind is a local "YYYY-MM-DDTHH:MM". remindSeen is the remind value you have already seen,
+// so a new time reminds again and a repeating task still knows its time.
+const REMIND_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
+const timeKey = (d) => `${dateKey(d)}T${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+const remindPending = (t) => !t.done && REMIND_RE.test(t.remind || "") && t.remind !== t.remindSeen;
+const dueReminders = (tasks, now) => tasks.filter((t) => remindPending(t) && t.remind <= now).sort((a, b) => a.remind.localeCompare(b.remind));
+// What + Remind me starts from: 9:00 on the due date if that's ahead, else the next full hour.
+function firstRemind(due, now) {
+  if (due && due > dateKey(now)) return due + "T09:00";
+  return timeKey(new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1));
+}
+// The next copy of a repeating task: same time, as many days from its due date as before. One that would land
+// before today counts as seen, so ticking off an old copy doesn't set off a reminder at once.
+function nextRemind(remind, due, newDue, day) {
+  if (!REMIND_RE.test(remind || "")) return { remind: null, remindSeen: null };
+  const utc = (s) => Date.parse(s.slice(0, 10) + "T00:00Z");
+  const date = new Date(utc(newDue) + utc(remind) - utc(due || remind)).toISOString().slice(0, 10);
+  const r = date + remind.slice(10);
+  return { remind: r, remindSeen: date < day ? r : null };
 }
 // ==DATA END==
 
@@ -945,7 +1014,7 @@ function applyDetailWidth() {
   r.ondblclick = () => { localStorage.removeItem("todo-lite-detailWidth"); applyDetailWidth(); };
 }
 
-// Past midnight, redraw so My Day and overdue dates move to the new day.
+// Past midnight, redraw so Focus and overdue dates move to the new day.
 let shownDay = today();
 setInterval(() => { if (today() !== shownDay) { shownDay = today(); if (dir && $("gate").hidden) render(); } }, 60000);
 window.addEventListener("beforeunload", (e) => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
@@ -1018,14 +1087,23 @@ let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
 const taskById = (id) => data.tasks.find((t) => t.id === id);
-// My Day: tasks added to it (they stay until removed or completed), plus open tasks due today or
+// Pin: whenever no other task is open, the pinned one shows in the pane. Kept in this browser, not in tasks.json,
+// so it survives a reload. A completed or deleted task no longer counts as pinned.
+let pinnedId = localStorage.getItem("todo-lite-pinned");
+const pinnedTask = () => { const t = pinnedId && taskById(pinnedId); return t && !t.done ? t : null; };
+function setPin(id) {
+  pinnedId = id;
+  if (id) localStorage.setItem("todo-lite-pinned", id); else localStorage.removeItem("todo-lite-pinned");
+}
+// Focus was called My Day until v11; the saved fields keep their old names (myDay, myDayOff).
+// Focus: tasks added to it (they stay until removed or completed), plus open tasks due today or
 // overdue (worked out, not saved); completed ones show under Completed on the day they were completed.
 const dueNow = (t) => !!t.due && t.due <= today();
-// Before v8 a task added to My Day left it at midnight; those older additions stay off.
+// Before v8 a task added to Focus left it at midnight; those older additions stay off.
 const MY_DAY_KEEPS_FROM = "2026-12-18";
 const addedToMyDay = (t) => !!t.myDay && (t.myDay >= MY_DAY_KEEPS_FROM || t.myDay === today());
 const doneToday = (t) => !!t.completedAt && dateStr(new Date(t.completedAt)) === today();
-// A due task is in My Day by default; removing it sets myDayOff to today, so it is off for today only.
+// A due task is in Focus by default; removing it sets myDayOff to today, so it is off for today only.
 const dueInDay = (t) => dueNow(t) && t.myDayOff !== today();
 const inMyDay = (t) => (addedToMyDay(t) || dueInDay(t)) && (!t.done || doneToday(t));
 
@@ -1085,6 +1163,7 @@ function toggleDone(t) {
         steps: t.steps.map((s) => ({ ...s, id: newId(), done: false })),
         recurrence: { ...r, occurrence: (r.occurrence || 1) + 1 },
         createdAt: new Date().toISOString(),
+        ...nextRemind(t.remind, t.due, due, today()),
       };
       data.tasks.push(n);
       t.nextId = n.id;
@@ -1136,7 +1215,7 @@ function reorderTask(id, targetId, after) {
 function renderNav() {
   const open = data.tasks.filter((t) => !t.done);
   $("smartNav").replaceChildren(
-    navItem("My Day", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
+    navItem("Focus", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
     navItem("Planned", open.filter((t) => t.due).length, view.type === "planned", () => go({ type: "planned" })),
   );
   $("listNav").replaceChildren(...data.lists.map((l) => {
@@ -1210,6 +1289,7 @@ function titleNode(title) {
   return span;
 }
 
+const BELL = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Reminder"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8"/><path d="M10 21h4"/></svg>';
 // sub: a follow-up shown under its task. hasSubs: this task's follow-ups are shown under it, so its row
 // does not repeat their date.
 function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = false } = {}) {
@@ -1217,12 +1297,17 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
   check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
   const meta = el("div", { className: "meta" });
   if (showList) meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
-  if (addedToMyDay(t) && !t.done && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
+  if (addedToMyDay(t) && !t.done && view.type !== "myday") meta.append(el("span", { textContent: "★ Focus" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
+  if (remindPending(t)) {
+    const r = el("span", { title: "Reminder", innerHTML: BELL });
+    r.append(fmtRemind(t.remind));
+    meta.append(r);
+  }
   const nf = t.done || hasSubs ? null : nextFollowUp(data.tasks, t.id);
   if (nf != null) meta.append(el("span", { className: nf && nf < today() ? "overdue" : "", textContent: "↪ Follow up " + (nf ? fmtDate(nf) : "(no date)") }));
-  if (t.recurrence && !t.done) meta.append(el("span", { textContent: "\u{1F501} " + Recur.describe(t.recurrence), title: "Repeats" }));
+  if (t.recurrence && !t.done) meta.append(el("span", { textContent: "↻ " + Recur.describe(t.recurrence), title: "Repeats" }));
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
   // A follow-up reads as its task's name (it is saved as "Follow up: <task>", which search and Copilot see).
   const of = t.followUpOf && taskById(t.followUpOf);
@@ -1236,7 +1321,7 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
   li.draggable = true;
   li.ondragstart = (e) => { dragTaskId = t.id; dragSub = sub; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.title); };
   li.ondragend = () => { dragTaskId = null; dragSub = false; clearDropMarks(); };
-  // In a list or My Day, drag an open task up or down to reorder; Alt+Up / Alt+Down does the same.
+  // In a list or Focus, drag an open task up or down to reorder; Alt+Up / Alt+Down does the same.
   // A follow-up shown under its task stays there: it moves with its task.
   if (!t.done && !sub && (view.type === "list" || view.type === "myday")) {
     li.tabIndex = 0;
@@ -1274,7 +1359,7 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
 function renderMain() {
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
-  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
+  $("viewTitle").textContent = view.type === "myday" ? "Focus" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
   $("renameList").hidden = $("deleteList").hidden = !isList;
   $("addTask").hidden = view.type === "search";
 
@@ -1295,6 +1380,12 @@ function renderMain() {
       const inList = open.filter((t) => t.listId === l.id);
       return inList.length ? [el("li", { className: "groupHead", textContent: l.name }), ...nestedRows(inList)] : [];
     }));
+  } else if (view.type === "planned") {
+    const day = today();
+    $("openTasks").replaceChildren(...PLANNED_GROUPS.flatMap((g) => {
+      const inGroup = open.filter((t) => plannedGroup(t.due, day) === g);
+      return inGroup.length ? [el("li", { className: "groupHead", textContent: g }), ...inGroup.map((t) => taskRow(t))] : [];
+    }));
   } else if (isList) {
     $("openTasks").replaceChildren(...nestedRows(open));
   } else {
@@ -1314,6 +1405,14 @@ function renderDetail() {
   const t = selectedId && taskById(selectedId);
   $("detail").hidden = $("resizer").hidden = !t;
   if (!t) return;
+  const p = pinnedTask();
+  $("dBack").hidden = !p || p === t;
+  if (p) { $("dBack").textContent = "← Back to pinned: " + p.title; $("dBack").title = p.title; }
+  $("dPin").hidden = t.done;
+  $("dPin").className = "linkBtn" + (p === t ? " on" : "");
+  $("dPin").title = p === t ? "Pinned (click to unpin)" : "Pin: keep this task open while you look at other lists";
+  $("dPin").ariaLabel = "Pin";
+  $("dPin").ariaPressed = String(p === t);
   $("dCheck").className = "check" + (t.done ? " on" : "");
   $("dCheck").textContent = t.done ? "✓" : "";
   if (document.activeElement !== $("dTitle")) $("dTitle").value = t.title;
@@ -1343,9 +1442,16 @@ function renderDetail() {
       return el("li", { className: s.done ? "done" : "" }, c, input, del);
     }));
   }
-  $("dMyDay").textContent = inMyDay(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
-  $("dMyDay").parentElement.hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join My Day
+  $("dMyDay").textContent = inMyDay(t) ? "★ In Focus (click to remove)" : "★ Add to Focus";
+  $("dMyDay").parentElement.hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join Focus
   $("dDue").value = t.due || "";
+  $("dRemindLine").hidden = t.done;
+  $("dRemindAdd").hidden = !!t.remind;
+  $("dRemindSet").hidden = !t.remind;
+  // Leave the box alone while you type in it, but never let it keep another task's time or a cleared one.
+  if (document.activeElement !== $("dRemind") || !t.remind || $("dRemind").dataset.task !== t.id) $("dRemind").value = t.remind || "";
+  $("dRemind").dataset.task = t.id;
+  renderRemindNote();
   $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
   $("rEdit").textContent = t.recurrence ? "Edit" : "Set";
   $("rRemove").hidden = !t.recurrence;
@@ -1370,9 +1476,11 @@ function renderDetail() {
 }
 
 function render() {
+  if (!selectedId) selectedId = pinnedTask()?.id ?? null;
   renderNav();
   renderMain();
   renderDetail();
+  checkReminders();
 }
 
 function go(v) {
@@ -1460,7 +1568,10 @@ $("deleteList").onclick = () => {
 
 const sel = () => taskById(selectedId);
 $("archiveBtn").onclick = archiveOld;
-$("dClose").onclick = () => { selectedId = null; render(); };
+// Closing the pinned task unpins it; closing another one goes back to the pinned task.
+$("dClose").onclick = () => { if (selectedId === pinnedId) setPin(null); selectedId = null; render(); };
+$("dPin").onclick = () => { setPin(pinnedTask() === sel() ? null : selectedId); renderDetail(); };
+$("dBack").onclick = () => { selectedId = pinnedTask()?.id ?? null; render(); };
 $("dCheck").onclick = () => toggleDone(sel());
 // Save the title as you type, so closing the tab mid-edit keeps it. An empty title is not saved.
 $("dTitle").oninput = () => {
@@ -1516,6 +1627,14 @@ $("dAgain").onclick = () => {
 $("dDue").onchange = () => update(sel(), { due: $("dDue").value || null, myDayOff: null }); // a new due date undoes "off for today"
 $("dDueClear").onclick = () => update(sel(), { due: null, myDayOff: null });
 $("dList").onchange = () => moveToList(sel(), $("dList").value);
+$("dLog").onclick = () => {
+  const r = addLogLine(sel().notes, today());
+  if (r.notes !== sel().notes) { sel().notes = r.notes; save(); renderMain(); }
+  $("dNotes").value = r.notes;
+  $("dNotes").focus();
+  $("dNotes").setSelectionRange(r.cursor, r.cursor);
+  $("dNotes").scrollTop = 0;
+};
 $("dNotes").oninput = () => { sel().notes = $("dNotes").value; save(); renderMain(); };
 $("dDelete").onclick = () => {
   const t = sel();
@@ -1525,6 +1644,75 @@ $("dDelete").onclick = () => {
   selectedId = null;
   save(); render();
 };
+
+// ---------- reminders ----------
+// Each one shows as an Edge notification and in a banner here. The banner stays until Open or Dismiss, so one that
+// came due while the laptop slept shows when it wakes.
+const notified = new Map();   // "<task id> <time>" -> its notification (null if Edge refused), so each shows once
+let remindEditedAt = 0, remindEditedId = null; // while a time is being typed it can pass through times in the past: wait for it to settle
+let bannerShows = "";
+function checkReminders() {
+  if (!dir || !$("gate").hidden) return;
+  const settling = Date.now() - remindEditedAt < 10000;
+  const due = dueReminders(data.tasks, timeKey(new Date())).filter((t) => !(settling && t.id === remindEditedId));
+  const keyOf = (t) => t.id + " " + t.remind;
+  const keys = new Set(due.map(keyOf));
+  for (const [k, n] of notified) if (!keys.has(k)) { n?.close(); notified.delete(k); }
+  for (const t of due) if (!notified.has(keyOf(t))) notified.set(keyOf(t), notify(t));
+  // Redraw only when something changed, so a button keeps its focus.
+  const shows = JSON.stringify([today(), ...due.map((t) => [keyOf(t), t.title])]);
+  if (shows === bannerShows) return;
+  bannerShows = shows;
+  $("reminders").hidden = !due.length;
+  $("reminders").replaceChildren(...due.map((t) => el("div", { className: "row" },
+    el("span", { textContent: t.title }), el("span", { className: "when", textContent: fmtRemind(t.remind) }),
+    el("button", { className: "linkBtn", textContent: "Open", onclick: () => openReminder(t.id) }),
+    el("button", { className: "linkBtn", textContent: "Dismiss", onclick: () => { const x = taskById(t.id); if (x) update(x, { remindSeen: x.remind }); } }))));
+}
+function notify(t) {
+  try {
+    if (Notification.permission !== "granted") return null;
+    const n = new Notification(t.title, { body: "Reminder, " + fmtRemind(t.remind), tag: t.id, requireInteraction: true });
+    n.onclick = () => { window.focus(); openReminder(t.id); };
+    return n;
+  } catch { return null; }
+}
+function openReminder(id) {
+  const t = taskById(id);
+  if (!t || readOnly || !$("gate").hidden) return;
+  // A notification can be clicked while the cursor is in another task's notes: leave that box first, so it can't
+  // keep the old text and save it to this task.
+  document.activeElement?.blur?.();
+  selectedId = id;
+  update(t, { remindSeen: t.remind });
+}
+const canNotify = () => ("Notification" in window ? Notification.permission : "denied");
+async function askToNotify() {
+  try { if (canNotify() === "default") await Notification.requestPermission(); } catch { /* the banner still works */ }
+  renderRemindNote();
+}
+function renderRemindNote() {
+  const p = canNotify();
+  $("dRemindNote").hidden = p === "granted";
+  $("dRemindNote").replaceChildren(p === "denied" ? "Edge is blocking notifications, so this shows only in the app." : "Shows only in the app until you ",
+    ...(p === "default" ? [el("button", { className: "linkBtn", textContent: "turn on Edge notifications", onclick: askToNotify })] : []));
+}
+$("dRemindAdd").onclick = () => {
+  remindEditedAt = Date.now(); remindEditedId = selectedId;
+  update(sel(), { remind: firstRemind(sel().due, new Date()), remindSeen: null });
+  $("dRemind").focus();
+  askToNotify();
+};
+// While part of the date is blank the box reads as empty: keep the last full time until it is whole again.
+$("dRemind").onchange = () => {
+  remindEditedAt = Date.now(); remindEditedId = selectedId;
+  if (REMIND_RE.test($("dRemind").value)) update(sel(), { remind: $("dRemind").value, remindSeen: null });
+};
+$("dRemind").onblur = () => { $("dRemind").value = sel()?.remind || ""; };
+$("dRemindClear").onclick = () => update(sel(), { remind: null, remindSeen: null });
+setInterval(checkReminders, 10000);
+window.addEventListener("focus", checkReminders);
+document.addEventListener("visibilitychange", checkReminders);
 
 // ---------- repeat editor ----------
 const radio = (name) => document.querySelector(`input[name=${name}]:checked`)?.value;
