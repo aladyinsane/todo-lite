@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -236,4 +236,32 @@ test("Planned: weeks cross the end of the year, and the clock changes", () => {
   assert.equal(plannedGroup("2027-03-14", "2027-03-10"), "This Week");
   assert.equal(plannedGroup("2027-03-15", "2027-03-10"), "Next Week");
   assert.equal(plannedGroup("2027-11-08", "2027-11-03"), "Next Week");
+});
+
+test("Reminders: due at their minute, earliest first; seen, done and broken ones stay quiet", () => {
+  const at = (id, remind, o = {}) => ({ id, remind, ...o });
+  const tasks = [
+    at("b", "2027-01-05T12:00"), at("a", "2027-01-04T16:30"), at("later", "2027-01-05T12:01"),
+    at("seen", "2027-01-05T09:00", { remindSeen: "2027-01-05T09:00" }), at("moved", "2027-01-05T11:00", { remindSeen: "2027-01-05T09:00" }),
+    at("done", "2027-01-05T09:00", { done: true }), at("none", null), at("broken", "soon"), at("num", 5), {},
+  ];
+  assert.deepEqual(dueReminders(tasks, "2027-01-05T12:00").map((t) => t.id), ["a", "moved", "b"]);
+  assert.equal(remindPending(tasks[2]), true);
+});
+
+test("Reminders: start at 9:00 on a later due date, else at the next full hour", () => {
+  assert.equal(firstRemind("2027-01-08", new Date(2027, 0, 5, 14, 20)), "2027-01-08T09:00");
+  assert.equal(firstRemind("2027-01-05", new Date(2027, 0, 5, 14, 20)), "2027-01-05T15:00");
+  assert.equal(firstRemind("2027-01-02", new Date(2027, 0, 5, 14, 20)), "2027-01-05T15:00");
+  assert.equal(firstRemind(null, new Date(2026, 11, 31, 23, 20)), "2027-01-01T00:00");
+});
+
+test("Reminders: the next copy keeps the time and the days from its due date", () => {
+  assert.deepEqual(nextRemind("2027-01-05T12:00", "2027-01-05", "2027-01-06", "2027-01-05"), { remind: "2027-01-06T12:00", remindSeen: null });
+  assert.deepEqual(nextRemind("2026-12-31T16:30", "2027-01-01", "2027-02-01", "2027-01-01"), { remind: "2027-01-31T16:30", remindSeen: null });
+  assert.equal(nextRemind("2027-03-12T09:00", "2027-03-12", "2027-03-15", "2027-03-12").remind, "2027-03-15T09:00"); // over the clock change
+  assert.equal(nextRemind("2027-01-05T12:00", null, "2027-01-06", "2027-01-05").remind, "2027-01-06T12:00");
+  // Ticking off Monday's on Wednesday makes Tuesday's: already past, so it stays quiet.
+  assert.equal(nextRemind("2027-01-04T12:00", "2027-01-04", "2027-01-05", "2027-01-06").remindSeen, "2027-01-05T12:00");
+  assert.deepEqual(nextRemind(null, "2027-01-05", "2027-01-06", "2027-01-05"), { remind: null, remindSeen: null });
 });

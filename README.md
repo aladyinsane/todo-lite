@@ -27,7 +27,8 @@ Next time you open the page, click **Open** and allow access in Edge's prompt.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
 - **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.
 - **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
-- **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one.
+- **Remind me** (under Due date in the task pane) sets a date and time. The reminder shows as an Edge notification and in a banner at the top of the app, which stays until you click **Open** or **Dismiss**. The app has to be open in a tab. A reminder missed while the laptop slept shows when it wakes. The first time, let Edge show notifications; if it can't, you still get the banner.
+- **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one, with the same reminder time. No next one is made until you complete it, so tick it each time to be reminded again.
 - Click a task to see its steps, notes, due date, list and repeat. Click a step to edit it (Esc cancels). Paste several lines into **+ Add step** to add one step per line; list markers such as `-` or `1.` are dropped. Paste several lines into **+ Add a task** to add one task per line; a line starting with `-` under a task becomes one of its steps. Drag the pane's left edge to make it wider; double-click the edge to reset.
 - **Version**: the bottom of the sidebar shows the version, such as `v11 · 2026-12-29`. Compare it with this repo to see if the copy at work is current.
 
