@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -199,4 +199,14 @@ test("follow-ups read as their task's name, without its hours", () => {
   assert.equal(followUpShown("Get Q1 numbers from Sam (~3h) #budget", false), "↪ Get Q1 numbers from Sam #budget");
   assert.equal(followUpShown("Get Q1 numbers from Sam", true), "↪ Follow up");
   assert.equal(followUpShown("(~2h)", false), "↪ task");
+});
+
+test("Log: a dated line goes above the notes, the cursor after 'stopped at', and a blank one is reused", () => {
+  const line = "1/5: stopped at . Next: .";
+  const r = addLogLine("older note", "2027-01-05");
+  assert.equal(r.notes, line + "\nolder note");
+  assert.equal(r.notes.slice(0, r.cursor), "1/5: stopped at ");
+  assert.equal(addLogLine("", "2027-01-05").notes, line);
+  assert.equal(addLogLine(r.notes, "2027-01-05").notes, r.notes);
+  assert.equal(addLogLine(r.notes, "2027-01-06").notes, "1/6: stopped at . Next: .\n" + r.notes);
 });

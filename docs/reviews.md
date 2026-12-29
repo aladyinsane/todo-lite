@@ -5,25 +5,26 @@ A short morning look, two quick logs a day, and one weekly review. Sorting happe
 ## Set up (once)
 
 1. In todo-lite, make four lists: Inbox, This Week, Waiting On, Later. Drag Inbox to the top: tasks added in Focus or Planned land in the top list.
-2. Keep about 3 to 5 big things in Focus, one row each. They stay until you finish or remove them. Tasks that are due and follow-ups show up there by themselves.
-3. In Outlook, make four recurring events, one for each block below, and paste its steps into the event's body.
+2. Keep about 3 to 5 big things in Focus, one row each. Focus isn't a list: each task in it still lives in Inbox, This Week or another list. Tasks you add to Focus stay until you finish or remove them. Tasks that are due and follow-ups show up there by themselves.
+3. In Outlook, make four recurring events: morning, midday, evening and weekly. Paste the matching steps below into each one; midday and evening use the same steps.
 
 ## Morning (every workday, before your first meeting)
 
 ```text
-1. Outlook, Flagged: reply now if it's quick. Bigger work: add it in todo-lite Inbox (or Focus if it can't wait a week), then unflag.
+1. Outlook, Flagged: reply now if it's quick. Bigger work: add it to Inbox in todo-lite, then unflag.
+   Can't wait for the weekly review? Also click ★ Add to Focus.
 2. Focus: read the top note on each task, pick one and start.
    "↪ <task>" is a follow-up: send the nudge, then click "Done, again in a week".
    It arrived? Click For: to open the task and complete it.
 ```
 
-A new ask during the day goes in Inbox, or in Focus if it can't wait a week.
+A new ask during the day goes in Inbox. If it can't wait for the weekly review, also click **★ Add to Focus** on it.
 
 ## Midday and evening
 
 ```text
-Log where you are: for each task you touched, add one line at the top of its Notes.
-<date>: stopped at <where>. Next: <first thing to do>.
+Log where you are: open each task you touched, click + Log (above Notes) and fill in the line.
+12/29: stopped at <where>. Next: <first thing to do>.
 ```
 
 ## Weekly review (Monday morning, 30 minutes)

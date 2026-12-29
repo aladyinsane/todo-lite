@@ -114,6 +114,7 @@
   #addStep input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #addStep input::placeholder { color: var(--accent); }
   #detail label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  #dLog { color: var(--accent); }
   #dNotes { width: 100%; min-height: 120px; border: 0; resize: vertical; }
   #detail .wide { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); text-align: left; }
   #detail input[type=date], #detail input[type=number], #detail select { border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--card); }
@@ -180,11 +181,9 @@
       <form id="addStep"><input placeholder="+ Add step" aria-label="Add step"></form>
     </div>
     <div class="card"><button class="wide" id="dMyDay"></button></div>
-    <div class="card" id="fCard">
-      <div id="fFor">For: <button class="linkBtn" id="fForBtn"></button></div>
-      <div id="fWrap"><label>Follow-ups</label><ul id="fList"></ul></div>
-      <button class="wide" id="dFollow">↪ Follow up</button>
-      <button class="wide" id="dAgain" title="Completes this follow-up and makes the next one, due in a week">✓ Done, again in a week</button>
+    <div class="card">
+      <label for="dList">List</label>
+      <select id="dList" class="wide"></select>
     </div>
     <div class="card">
       <label for="dDue">Due date</label>
@@ -218,12 +217,14 @@
         <div class="row"><button type="submit" class="primary">Save</button><button type="button" class="linkBtn" id="rCancel">Cancel</button></div>
       </form>
     </div>
-    <div class="card">
-      <label for="dList">List</label>
-      <select id="dList" class="wide"></select>
+    <div class="card" id="fCard">
+      <div id="fFor">For: <button class="linkBtn" id="fForBtn"></button></div>
+      <div id="fWrap"><label>Follow-ups</label><ul id="fList"></ul></div>
+      <button class="wide" id="dFollow">↪ Follow up</button>
+      <button class="wide" id="dAgain" title="Completes this follow-up and makes the next one, due in a week">✓ Done, again in a week</button>
     </div>
     <div class="card">
-      <label for="dNotes">Notes</label>
+      <div class="row"><label for="dNotes" style="flex:1">Notes</label><button class="linkBtn" id="dLog" title="Adds a dated line at the top of Notes: where you stopped and what is next">+ Log</button></div>
       <textarea id="dNotes" placeholder="Add a note"></textarea>
     </div>
     <div id="detailFoot"><span id="dCreated"></span><button id="dDelete">Delete task</button></div>
@@ -508,6 +509,14 @@ function moveTask(tasks, id, targetId, after) {
   const rest = tasks.filter((t) => t.id !== id);
   const to = rest.findIndex((t) => t.id === targetId);
   return [...rest.slice(0, after ? to + 1 : to), tasks[from], ...rest.slice(after ? to + 1 : to)];
+}
+// The Log button: a dated line to fill in goes above the notes, and the cursor goes after "stopped at ".
+// If the top line is today's and still blank, it is used again.
+function addLogLine(notes, date) {
+  const [, m, d] = date.split("-").map(Number);
+  const start = `${m}/${d}: stopped at `, line = start + ". Next: .";
+  const has = notes.split("\n")[0].trimEnd() === line;
+  return { notes: has ? notes : line + (notes ? "\n" + notes : ""), cursor: start.length };
 }
 // ==DATA END==
 
@@ -1517,6 +1526,14 @@ $("dAgain").onclick = () => {
 $("dDue").onchange = () => update(sel(), { due: $("dDue").value || null, myDayOff: null }); // a new due date undoes "off for today"
 $("dDueClear").onclick = () => update(sel(), { due: null, myDayOff: null });
 $("dList").onchange = () => moveToList(sel(), $("dList").value);
+$("dLog").onclick = () => {
+  const r = addLogLine(sel().notes, today());
+  if (r.notes !== sel().notes) { sel().notes = r.notes; save(); renderMain(); }
+  $("dNotes").value = r.notes;
+  $("dNotes").focus();
+  $("dNotes").setSelectionRange(r.cursor, r.cursor);
+  $("dNotes").scrollTop = 0;
+};
 $("dNotes").oninput = () => { sel().notes = $("dNotes").value; save(); renderMain(); };
 $("dDelete").onclick = () => {
   const t = sel();
