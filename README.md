@@ -8,7 +8,7 @@ A simple Microsoft To Do lookalike: one HTML file, no install, tasks saved to a 
 2. Open it in Microsoft Edge (or Chrome). Bookmark it.
 3. Click **Choose folder** and pick the folder where your tasks should live. Allow Edge to view and edit files there.
 4. The first time, click **Start a new task list**. (The page never creates `tasks.json` without asking.)
-5. Set up the lists and the two reviews in `docs/reviews.md`.
+5. Set up the lists and the reviews in `docs/reviews.md`.
 
 The page saves `tasks.json` in that folder. Once a day it copies it to `backups\tasks-YYYY-MM-DD.json` next to it, keeping the last 7 days.
 
@@ -20,14 +20,14 @@ Next time you open the page, click **Open** and allow access in Edge's prompt.
 - **Focus** (called My Day before v11) shows what you added to it, plus open tasks due today or overdue. A task you add stays until you remove it or complete it. A due task you remove comes back the next morning.
 - **Hours**: the Break it down agent ends each title with a guess such as `(~3h)`. The header shows the total for the open tasks in view, and how many have no guess. You don't need to add any.
 - **Follow up** (task pane) makes a follow-up for a task you're waiting on, in the same list, due in a week (Monday if that's a weekend) so it lands in Focus then. In that list it sits under its task as "↪ Follow up"; in Focus and elsewhere it shows as "↪ <task>". After you nudge, click **Done, again in a week**: it completes the follow-up and makes the next one. Completing a follow-up never completes its task. Completing or deleting the task deletes its open follow-ups; done ones stay.
-- **Pin** (the pin icon at the top of the task pane) keeps a task open while you look at other lists. Open another task and **Back to pinned** takes you back. Click the icon again to unpin it.
+- **Pin** (the pin icon at the top of the task pane) keeps a task open while you look at other lists. Open another task and **Back to pinned** takes you back. Click the icon again, or close the pinned task with the X, to unpin it.
 - **+ Log** (above Notes in the task pane) adds a line for today at the top of Notes, `12/29: stopped at . Next: .`, for you to fill in.
 - **Copy for Copilot** (sidebar) copies the weekly review prompt and your open tasks. Paste it into Copilot Chat; see `docs/reviews.md`.
 - **Planned** shows every task with a due date, grouped: Overdue, This Week, Next Week, Rest of This Month, Later. Weeks run Monday to Sunday.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
 - **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.
 - **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
-- **Remind me** (under Due date in the task pane) sets a date and time. The reminder shows as an Edge notification and in a banner at the top of the app, which stays until you click **Open** or **Dismiss**. The app has to be open in a tab. A reminder missed while the laptop slept shows when it wakes. The first time, let Edge show notifications; if it can't, you still get the banner.
+- **Remind me** (under Due date in the task pane) sets a date and time. The reminder shows as an Edge notification and in a banner at the top of the app, which stays until you click **Open** or **Dismiss**. The app has to be open in a tab. Edge can put a background tab to sleep, which delays reminders, so keep the app as the front tab of its own window. A reminder missed while the laptop slept shows when it wakes. The first time, let Edge show notifications; if it can't, you still get the banner.
 - **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one, with the same reminder time. No next one is made until you complete it, so tick it each time to be reminded again.
 - Click a task to see its steps, notes, due date, list and repeat. Click a step to edit it (Esc cancels). Paste several lines into **+ Add step** to add one step per line; list markers such as `-` or `1.` are dropped. Paste several lines into **+ Add a task** to add one task per line; a line starting with `-` under a task becomes one of its steps. Drag the pane's left edge to make it wider; double-click the edge to reset.
 - **Version**: the bottom of the sidebar shows the version, such as `v11 · 2026-12-29`. Compare it with this repo to see if the copy at work is current.

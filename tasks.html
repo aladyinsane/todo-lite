@@ -209,7 +209,7 @@
         <button class="linkBtn" id="dRemindAdd">+ Remind me</button>
         <div id="dRemindSet">
           <label for="dRemind">Remind me</label>
-          <div class="row"><input type="datetime-local" id="dRemind"><button class="linkBtn" id="dRemindClear">Clear</button></div>
+          <div class="row"><input type="datetime-local" id="dRemind" max="9999-12-31T23:59"><button class="linkBtn" id="dRemindClear">Clear</button></div>
           <div id="dRemindNote"></div>
         </div>
       </div>
@@ -961,7 +961,12 @@ async function openFile() {
 
 // If another device (OneDrive) or an editor changed the file, reload it. Checked on focus and every 30 seconds.
 // With unsaved edits, a save is queued instead; it finds the change and asks.
-async function checkForOutsideChanges() {
+// One check at a time: anyone who asks during a check waits for that one, so the file is never loaded twice over an edit.
+let checking = null;
+function checkForOutsideChanges() {
+  return checking ??= lookForOutsideChanges().finally(() => { checking = null; });
+}
+async function lookForOutsideChanges() {
   if (!dir || readOnly || saving || saveTimer || archiving || !$("gate").hidden) return;
   const seq = editSeq;
   try {
@@ -1649,12 +1654,12 @@ $("dDelete").onclick = () => {
 // Each one shows as an Edge notification and in a banner here. The banner stays until Open or Dismiss, so one that
 // came due while the laptop slept shows when it wakes.
 const notified = new Map();   // "<task id> <time>" -> its notification (null if Edge refused), so each shows once
-let remindEditedAt = 0;       // while a time is being typed it can pass through times in the past: wait for it to settle
+let remindEditedAt = 0, remindEditedId = null; // while a time is being typed it can pass through times in the past: wait for it to settle
 let bannerShows = "";
 function checkReminders() {
   if (!dir || !$("gate").hidden) return;
   const settling = Date.now() - remindEditedAt < 10000;
-  const due = dueReminders(data.tasks, timeKey(new Date())).filter((t) => !(settling && t.id === selectedId));
+  const due = dueReminders(data.tasks, timeKey(new Date())).filter((t) => !(settling && t.id === remindEditedId));
   const keyOf = (t) => t.id + " " + t.remind;
   const keys = new Set(due.map(keyOf));
   for (const [k, n] of notified) if (!keys.has(k)) { n?.close(); notified.delete(k); }
@@ -1666,25 +1671,30 @@ function checkReminders() {
   $("reminders").hidden = !due.length;
   $("reminders").replaceChildren(...due.map((t) => el("div", { className: "row" },
     el("span", { textContent: t.title }), el("span", { className: "when", textContent: fmtRemind(t.remind) }),
-    el("button", { className: "linkBtn", textContent: "Open", onclick: () => openReminder(t.id) }),
-    el("button", { className: "linkBtn", textContent: "Dismiss", onclick: () => { const x = taskById(t.id); if (x) update(x, { remindSeen: x.remind }); } }))));
+    el("button", { className: "linkBtn", textContent: "Open", onclick: () => seeReminder(t.id, t.remind, true) }),
+    el("button", { className: "linkBtn", textContent: "Dismiss", onclick: () => seeReminder(t.id, t.remind, false) }))));
 }
 function notify(t) {
   try {
     if (Notification.permission !== "granted") return null;
+    const { id, remind } = t;
     const n = new Notification(t.title, { body: "Reminder, " + fmtRemind(t.remind), tag: t.id, requireInteraction: true });
-    n.onclick = () => { window.focus(); openReminder(t.id); };
+    n.onclick = () => { window.focus(); seeReminder(id, remind, true); };
     return n;
   } catch { return null; }
 }
-function openReminder(id) {
-  const t = taskById(id);
-  if (!t || readOnly || !$("gate").hidden) return;
+// Open or Dismiss: the time shown has been seen. If the task has a new time by now, that one still reminds.
+async function seeReminder(id, shown, open) {
   // A notification can be clicked while the cursor is in another task's notes: leave that box first, so it can't
   // keep the old text and save it to this task.
-  document.activeElement?.blur?.();
-  selectedId = id;
-  update(t, { remindSeen: t.remind });
+  if (open) document.activeElement?.blur?.();
+  // This click often brings the page back to the front. Load any outside change first, or marking the reminder seen
+  // would count as an unsaved edit and the page would ask which version to keep.
+  await checkForOutsideChanges();
+  const t = taskById(id);
+  if (!t || readOnly || !$("gate").hidden) return;
+  if (open) selectedId = id;
+  update(t, { remindSeen: shown });
 }
 const canNotify = () => ("Notification" in window ? Notification.permission : "denied");
 async function askToNotify() {
@@ -1698,13 +1708,16 @@ function renderRemindNote() {
     ...(p === "default" ? [el("button", { className: "linkBtn", textContent: "turn on Edge notifications", onclick: askToNotify })] : []));
 }
 $("dRemindAdd").onclick = () => {
-  remindEditedAt = Date.now();
+  remindEditedAt = Date.now(); remindEditedId = selectedId;
   update(sel(), { remind: firstRemind(sel().due, new Date()), remindSeen: null });
   $("dRemind").focus();
   askToNotify();
 };
 // While part of the date is blank the box reads as empty: keep the last full time until it is whole again.
-$("dRemind").onchange = () => { remindEditedAt = Date.now(); if ($("dRemind").value) update(sel(), { remind: $("dRemind").value, remindSeen: null }); };
+$("dRemind").onchange = () => {
+  remindEditedAt = Date.now(); remindEditedId = selectedId;
+  if (REMIND_RE.test($("dRemind").value)) update(sel(), { remind: $("dRemind").value, remindSeen: null });
+};
 $("dRemind").onblur = () => { $("dRemind").value = sel()?.remind || ""; };
 $("dRemindClear").onclick = () => update(sel(), { remind: null, remindSeen: null });
 setInterval(checkReminders, 10000);
