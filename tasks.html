@@ -114,7 +114,9 @@
   #addStep input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #addStep input::placeholder { color: var(--accent); }
   #detail label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
-  #dLog { color: var(--accent); }
+  #dLog, #dBack, #dPin.on { color: var(--accent); }
+  #dBack { display: block; max-width: 100%; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #dBack[hidden] { display: none; }
   #dNotes { width: 100%; min-height: 120px; border: 0; resize: vertical; }
   #detail .wide { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); text-align: left; }
   #detail input[type=date], #detail input[type=number], #detail select { border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; background: var(--card); }
@@ -171,10 +173,12 @@
 
   <div id="resizer" hidden title="Drag to resize (double-click to reset)"></div>
   <section id="detail" hidden>
+    <button class="linkBtn" id="dBack" hidden></button>
     <div class="card">
       <div class="row">
         <button class="check" id="dCheck" aria-label="Complete"></button>
         <textarea id="dTitle" rows="1" aria-label="Title"></textarea>
+        <button class="linkBtn" id="dPin"></button>
         <button class="linkBtn" id="dClose" aria-label="Close">&#10005;</button>
       </div>
       <ul id="dSteps"></ul>
@@ -1027,6 +1031,14 @@ let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
 const taskById = (id) => data.tasks.find((t) => t.id === id);
+// Pin: whenever no other task is open, the pinned one shows in the pane. Kept in this browser, not in tasks.json,
+// so it survives a reload. A completed or deleted task no longer counts as pinned.
+let pinnedId = localStorage.getItem("todo-lite-pinned");
+const pinnedTask = () => { const t = pinnedId && taskById(pinnedId); return t && !t.done ? t : null; };
+function setPin(id) {
+  pinnedId = id;
+  if (id) localStorage.setItem("todo-lite-pinned", id); else localStorage.removeItem("todo-lite-pinned");
+}
 // Focus was called My Day until v11; the saved fields keep their old names (myDay, myDayOff).
 // Focus: tasks added to it (they stay until removed or completed), plus open tasks due today or
 // overdue (worked out, not saved); completed ones show under Completed on the day they were completed.
@@ -1324,6 +1336,13 @@ function renderDetail() {
   const t = selectedId && taskById(selectedId);
   $("detail").hidden = $("resizer").hidden = !t;
   if (!t) return;
+  const p = pinnedTask();
+  $("dBack").hidden = !p || p === t;
+  if (p) { $("dBack").textContent = "← Back to pinned: " + p.title; $("dBack").title = p.title; }
+  $("dPin").hidden = t.done;
+  $("dPin").className = "linkBtn" + (p === t ? " on" : "");
+  $("dPin").textContent = p === t ? "Pinned" : "Pin";
+  $("dPin").title = p === t ? "Click to unpin" : "Keep this task open while you look at other lists";
   $("dCheck").className = "check" + (t.done ? " on" : "");
   $("dCheck").textContent = t.done ? "✓" : "";
   if (document.activeElement !== $("dTitle")) $("dTitle").value = t.title;
@@ -1380,6 +1399,7 @@ function renderDetail() {
 }
 
 function render() {
+  if (!selectedId) selectedId = pinnedTask()?.id ?? null;
   renderNav();
   renderMain();
   renderDetail();
@@ -1470,7 +1490,10 @@ $("deleteList").onclick = () => {
 
 const sel = () => taskById(selectedId);
 $("archiveBtn").onclick = archiveOld;
-$("dClose").onclick = () => { selectedId = null; render(); };
+// Closing the pinned task unpins it; closing another one goes back to the pinned task.
+$("dClose").onclick = () => { if (selectedId === pinnedId) setPin(null); selectedId = null; render(); };
+$("dPin").onclick = () => { setPin(pinnedTask() === sel() ? null : selectedId); renderDetail(); };
+$("dBack").onclick = () => { selectedId = pinnedTask()?.id ?? null; render(); };
 $("dCheck").onclick = () => toggleDone(sel());
 // Save the title as you type, so closing the tab mid-edit keeps it. An empty title is not saved.
 $("dTitle").oninput = () => {
