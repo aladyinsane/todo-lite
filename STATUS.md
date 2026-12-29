@@ -2,11 +2,11 @@ Tier: Active
 
 # todo-lite: status
 
-A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to a `backups` folder next to it. Tags (plus Untagged), Outlook-style repeats, dark look. No Outlook or Copilot integration; reminders left out. Copilot helps from the side: a separate "Break it down" agent that turns meeting notes into tasks and steps (`docs/copilot-agent.md`).
+A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data in `tasks.json` in a local folder, daily backup to a `backups` folder next to it. Tags (plus Untagged), Outlook-style repeats, dark look. Reminders show in Edge and in the app. No Outlook or Copilot integration. Copilot helps from the side: a separate "Break it down" agent that turns meeting notes into tasks and steps (`docs/copilot-agent.md`).
 
 ## Waiting on Lauren
 
-- Merge v11: [PR #14](https://github.com/aladyinsane/todo-lite/pull/14) (Focus and shorter reviews, pane order and Log, Pin, Planned groups, Reminders; qa-peer passed it 2026-12-29). Then at work: copy `tasks.html` over the old one, set a reminder two minutes ahead and switch windows. Check: the sidebar says v11, and an Edge notification or the banner shows. Also say whether the pin icon costs the title too much space, and whether the pin should carry over when a pinned repeating task is completed (now it doesn't).
+- At work: Copy v11's `tasks.html` over the old one (leave `tasks.json` alone), set a reminder two minutes ahead and switch windows. Check: the sidebar says v11, and an Edge notification or the banner shows. After a few days, say whether the pin icon costs the title too much space, and whether the pin should carry over when a pinned repeating task is completed (now it doesn't).
 
 ## In progress
 
@@ -18,6 +18,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Done
 
+- 2026-12-29: v11 merged (PR #14, ecc969e, Lauren): My Day is now Focus with shorter reviews; new pane order and + Log; Pin; Planned in groups; reminders. qa-peer passed it on the third round. Loading outside changes before opening a reminder was tried and taken out: it could overwrite one task's notes with another's. Known limits are in the PR. Branch and worktree deleted.
 - 2026-12-28: v10 trial feedback (Lauren): too much to keep organized; tasks are at different levels, and the worry is forgetting to log something or where things are. Lauren chose set times to plan and log over changing the app. PR #13 (one row per thing, new Copilot prompt) closed unmerged; branch `one-row-per-thing` kept for reference.
 - 2026-12-18: v10 merged (PR #12, 82c1d2f, Lauren): follow-ups sit under their task with "Done, again in a week" and move with it; no manual hours; backups only in the local folder, 7 days; long steps wrap; `docs/reviews.md` driven by app views. qa-peer passed all five steps; its one fix (follow-ups move with their task) passed a re-check. Renaming follow-ups left out until use shows a need. Branch and worktree deleted.
 - 2026-12-18: Friction review (report only). Lauren chose: follow-ups nested under their task, no manual hours, backups only in the local folder, app views drive the reviews (now v10, above). Cut: Alt+Up / Alt+Down focus after a click, the two PR #6 nits, the "always `.\backups`" decision (replaced by v10 step 3).
