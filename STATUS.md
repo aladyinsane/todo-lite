@@ -11,7 +11,7 @@ None.
 ## In progress
 
 - At work: Lauren is trying set times in v10, lists unchanged: plan the day each morning, log status midday and evening. Next: when Lauren is ready, they say how it went.
-- v11 (one PR, branch and worktree `v11`; steps OK'd by Lauren 2026-12-29). On step 1, built, waiting for Lauren's look:
+- v11 (one PR, branch and worktree `v11`; steps OK'd by Lauren 2026-12-29). Step 1 done; on step 2, built, waiting for Lauren's look:
   1. Rename My Day to Focus in the app and docs. Morning: flagged emails, then Focus. Midday and evening: only log where you are. Inbox is sorted in the weekly review. No Copilot-drafted logs for now. Check: sidebar says Focus; the morning review has two steps.
   2. Task pane order: title and steps, Focus button, List, Due date (and reminder), Repeat, Follow-ups, Notes, Created and Delete. A **Log** button puts "<date>: stopped at . Next: ." at the top of Notes. Check: click Log and type.
   3. Pin a task: it stays in the pane while you change lists; opening another task shows a "Back to pinned" link. Check: pin one, visit two lists, open another task, go back.
