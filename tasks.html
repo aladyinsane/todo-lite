@@ -1232,7 +1232,7 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
   const nf = t.done || hasSubs ? null : nextFollowUp(data.tasks, t.id);
   if (nf != null) meta.append(el("span", { className: nf && nf < today() ? "overdue" : "", textContent: "↪ Follow up " + (nf ? fmtDate(nf) : "(no date)") }));
-  if (t.recurrence && !t.done) meta.append(el("span", { textContent: "\u{1F501} " + Recur.describe(t.recurrence), title: "Repeats" }));
+  if (t.recurrence && !t.done) meta.append(el("span", { textContent: "↻ " + Recur.describe(t.recurrence), title: "Repeats" }));
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
   // A follow-up reads as its task's name (it is saved as "Follow up: <task>", which search and Copilot see).
   const of = t.followUpOf && taskById(t.followUpOf);
