@@ -243,7 +243,7 @@
 
 // ---------- helpers ----------
 // Bump with each merged round, so the copy at work can be told apart from the latest.
-const VERSION = "v10 · 2026-12-18";
+const VERSION = "v11 · 2026-12-29";
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -501,7 +501,7 @@ function followUpShown(taskTitle, sub) {
 }
 // When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
 const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
-// Moves task `id` to just before (or after) task `targetId`. One order serves every view, so My Day and the lists stay in step.
+// Moves task `id` to just before (or after) task `targetId`. One order serves every view, so Focus and the lists stay in step.
 function moveTask(tasks, id, targetId, after) {
   const from = tasks.findIndex((t) => t.id === id);
   if (from < 0 || id === targetId || !tasks.some((t) => t.id === targetId)) return tasks;
@@ -945,7 +945,7 @@ function applyDetailWidth() {
   r.ondblclick = () => { localStorage.removeItem("todo-lite-detailWidth"); applyDetailWidth(); };
 }
 
-// Past midnight, redraw so My Day and overdue dates move to the new day.
+// Past midnight, redraw so Focus and overdue dates move to the new day.
 let shownDay = today();
 setInterval(() => { if (today() !== shownDay) { shownDay = today(); if (dir && $("gate").hidden) render(); } }, 60000);
 window.addEventListener("beforeunload", (e) => { if (dirty || saving) { e.preventDefault(); e.returnValue = ""; } });
@@ -1018,14 +1018,15 @@ let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
 const taskById = (id) => data.tasks.find((t) => t.id === id);
-// My Day: tasks added to it (they stay until removed or completed), plus open tasks due today or
+// Focus was called My Day until v11; the saved fields keep their old names (myDay, myDayOff).
+// Focus: tasks added to it (they stay until removed or completed), plus open tasks due today or
 // overdue (worked out, not saved); completed ones show under Completed on the day they were completed.
 const dueNow = (t) => !!t.due && t.due <= today();
-// Before v8 a task added to My Day left it at midnight; those older additions stay off.
+// Before v8 a task added to Focus left it at midnight; those older additions stay off.
 const MY_DAY_KEEPS_FROM = "2026-12-18";
 const addedToMyDay = (t) => !!t.myDay && (t.myDay >= MY_DAY_KEEPS_FROM || t.myDay === today());
 const doneToday = (t) => !!t.completedAt && dateStr(new Date(t.completedAt)) === today();
-// A due task is in My Day by default; removing it sets myDayOff to today, so it is off for today only.
+// A due task is in Focus by default; removing it sets myDayOff to today, so it is off for today only.
 const dueInDay = (t) => dueNow(t) && t.myDayOff !== today();
 const inMyDay = (t) => (addedToMyDay(t) || dueInDay(t)) && (!t.done || doneToday(t));
 
@@ -1136,7 +1137,7 @@ function reorderTask(id, targetId, after) {
 function renderNav() {
   const open = data.tasks.filter((t) => !t.done);
   $("smartNav").replaceChildren(
-    navItem("My Day", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
+    navItem("Focus", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
     navItem("Planned", open.filter((t) => t.due).length, view.type === "planned", () => go({ type: "planned" })),
   );
   $("listNav").replaceChildren(...data.lists.map((l) => {
@@ -1217,7 +1218,7 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
   check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
   const meta = el("div", { className: "meta" });
   if (showList) meta.append(el("span", { textContent: listById(t.listId)?.name || "" }));
-  if (addedToMyDay(t) && !t.done && view.type !== "myday") meta.append(el("span", { textContent: "☀ My Day" }));
+  if (addedToMyDay(t) && !t.done && view.type !== "myday") meta.append(el("span", { textContent: "★ Focus" }));
   if (t.steps.length) meta.append(el("span", { textContent: `${t.steps.filter((s) => s.done).length} of ${t.steps.length}` }));
   if (t.due) meta.append(el("span", { className: !t.done && t.due < today() ? "overdue" : "", textContent: "Due " + fmtDate(t.due) }));
   const nf = t.done || hasSubs ? null : nextFollowUp(data.tasks, t.id);
@@ -1236,7 +1237,7 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
   li.draggable = true;
   li.ondragstart = (e) => { dragTaskId = t.id; dragSub = sub; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.title); };
   li.ondragend = () => { dragTaskId = null; dragSub = false; clearDropMarks(); };
-  // In a list or My Day, drag an open task up or down to reorder; Alt+Up / Alt+Down does the same.
+  // In a list or Focus, drag an open task up or down to reorder; Alt+Up / Alt+Down does the same.
   // A follow-up shown under its task stays there: it moves with its task.
   if (!t.done && !sub && (view.type === "list" || view.type === "myday")) {
     li.tabIndex = 0;
@@ -1274,7 +1275,7 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
 function renderMain() {
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
-  $("viewTitle").textContent = view.type === "myday" ? "My Day" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
+  $("viewTitle").textContent = view.type === "myday" ? "Focus" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
   $("renameList").hidden = $("deleteList").hidden = !isList;
   $("addTask").hidden = view.type === "search";
 
@@ -1343,8 +1344,8 @@ function renderDetail() {
       return el("li", { className: s.done ? "done" : "" }, c, input, del);
     }));
   }
-  $("dMyDay").textContent = inMyDay(t) ? "☀ Added to My Day (click to remove)" : "☀ Add to My Day";
-  $("dMyDay").parentElement.hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join My Day
+  $("dMyDay").textContent = inMyDay(t) ? "★ In Focus (click to remove)" : "★ Add to Focus";
+  $("dMyDay").parentElement.hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join Focus
   $("dDue").value = t.due || "";
   $("rSummary").textContent = t.recurrence ? Recur.describe(t.recurrence) : "Does not repeat";
   $("rEdit").textContent = t.recurrence ? "Edit" : "Set";

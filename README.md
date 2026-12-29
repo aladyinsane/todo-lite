@@ -16,10 +16,10 @@ Next time you open the page, click **Open** and allow access in Edge's prompt.
 
 ## Use
 
-- **Lists** are in the sidebar. Add one with **+ New list**. Drag a list to reorder (or select it and press Alt+Up or Alt+Down). Tasks added in My Day, Planned or a tag view go to the top list. Drag a task onto a list to move it there. In a list or My Day, drag a task up or down to reorder it (or select it and press Alt+Up or Alt+Down); the order is shared, so moving it in My Day moves it in its list too.
-- **My Day** shows what you added to it, plus open tasks due today or overdue. A task you add stays until you remove it or complete it. A due task you remove comes back the next morning.
+- **Lists** are in the sidebar. Add one with **+ New list**. Drag a list to reorder (or select it and press Alt+Up or Alt+Down). Tasks added in Focus, Planned or a tag view go to the top list. Drag a task onto a list to move it there. In a list or Focus, drag a task up or down to reorder it (or select it and press Alt+Up or Alt+Down); the order is shared, so moving it in Focus moves it in its list too.
+- **Focus** (called My Day before v11) shows what you added to it, plus open tasks due today or overdue. A task you add stays until you remove it or complete it. A due task you remove comes back the next morning.
 - **Hours**: the Break it down agent ends each title with a guess such as `(~3h)`. The header shows the total for the open tasks in view, and how many have no guess. You don't need to add any.
-- **Follow up** (task pane) makes a follow-up for a task you're waiting on, in the same list, due in a week (Monday if that's a weekend) so it lands in My Day then. In that list it sits under its task as "↪ Follow up"; in My Day and elsewhere it shows as "↪ <task>". After you nudge, click **Done, again in a week**: it completes the follow-up and makes the next one. Completing a follow-up never completes its task. Completing or deleting the task deletes its open follow-ups; done ones stay.
+- **Follow up** (task pane) makes a follow-up for a task you're waiting on, in the same list, due in a week (Monday if that's a weekend) so it lands in Focus then. In that list it sits under its task as "↪ Follow up"; in Focus and elsewhere it shows as "↪ <task>". After you nudge, click **Done, again in a week**: it completes the follow-up and makes the next one. Completing a follow-up never completes its task. Completing or deleting the task deletes its open follow-ups; done ones stay.
 - **Copy for Copilot** (sidebar) copies the weekly review prompt and your open tasks. Paste it into Copilot Chat; see `docs/reviews.md`.
 - **Planned** shows every task with a due date.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
@@ -27,7 +27,7 @@ Next time you open the page, click **Open** and allow access in Edge's prompt.
 - **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
 - **Repeat**: open a task, then **Repeat > Set**. Completing a repeating task creates the next one.
 - Click a task to see its steps, notes, due date, list and repeat. Click a step to edit it (Esc cancels). Paste several lines into **+ Add step** to add one step per line; list markers such as `-` or `1.` are dropped. Paste several lines into **+ Add a task** to add one task per line; a line starting with `-` under a task becomes one of its steps. Drag the pane's left edge to make it wider; double-click the edge to reset.
-- **Version**: the bottom of the sidebar shows the version, such as `v10 · 2026-12-18`. Compare it with this repo to see if the copy at work is current.
+- **Version**: the bottom of the sidebar shows the version, such as `v11 · 2026-12-29`. Compare it with this repo to see if the copy at work is current.
 
 ## If something goes wrong
 
