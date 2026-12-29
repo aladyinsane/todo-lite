@@ -6,18 +6,11 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-None.
+- Merge v11: [PR #14](https://github.com/aladyinsane/todo-lite/pull/14) (Focus and shorter reviews, pane order and Log, Pin, Planned groups, Reminders; qa-peer passed it 2026-12-29). Then at work: copy `tasks.html` over the old one, set a reminder two minutes ahead and switch windows. Check: the sidebar says v11, and an Edge notification or the banner shows. Also say whether the pin icon costs the title too much space, and whether the pin should carry over when a pinned repeating task is completed (now it doesn't).
 
 ## In progress
 
 - At work: Lauren is trying set times in v10, lists unchanged: plan the day each morning, log status midday and evening. Next: when Lauren is ready, they say how it went.
-- v11 (one PR, branch and worktree `v11`; steps OK'd by Lauren 2026-12-29). Steps 1 to 5 done (Lauren is seeing in use whether the pin icon costs the title too much space; the reminder worked in Lauren's try 2026-12-29); on step 6, qa-peer's findings are fixed and it is rechecking them:
-  1. Rename My Day to Focus in the app and docs. Morning: flagged emails, then Focus. Midday and evening: only log where you are. Inbox is sorted in the weekly review. No Copilot-drafted logs for now. Check: sidebar says Focus; the morning review has two steps.
-  2. Task pane order: title and steps, Focus button, List, Due date (and reminder), Repeat, Follow-ups, Notes, Created and Delete. A **Log** button puts "<date>: stopped at . Next: ." at the top of Notes. Check: click Log and type.
-  3. Pin a task: it stays in the pane while you change lists; opening another task shows a "Back to pinned" link. Check: pin one, visit two lists, open another task, go back.
-  4. Planned in groups: Overdue, This Week, Next Week, Rest of This Month, Later. Check: each due date sits in the right group.
-  5. Reminders: a date and time on a task, shown as an Edge notification and a banner in the app; missed ones show when the app wakes. Repeating tasks keep the time, so midday and evening logging can remind you. Check: set one for two minutes from now and switch windows.
-  6. A fresh qa-peer checks it all, then Lauren merges and copies `tasks.html` to work.
 
 ## Ready
 
