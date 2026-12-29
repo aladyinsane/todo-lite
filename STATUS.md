@@ -11,7 +11,7 @@ None.
 ## In progress
 
 - At work: Lauren is trying set times in v10, lists unchanged: plan the day each morning, log status midday and evening. Next: when Lauren is ready, they say how it went.
-- v11 (one PR, branch and worktree `v11`; steps OK'd by Lauren 2026-12-29). Steps 1 to 5 done (Lauren is seeing in use whether the pin icon costs the title too much space; the reminder worked in Lauren's try 2026-12-29); on step 6, qa-peer is checking:
+- v11 (one PR, branch and worktree `v11`; steps OK'd by Lauren 2026-12-29). Steps 1 to 5 done (Lauren is seeing in use whether the pin icon costs the title too much space; the reminder worked in Lauren's try 2026-12-29); on step 6, qa-peer's findings are fixed and it is rechecking them:
   1. Rename My Day to Focus in the app and docs. Morning: flagged emails, then Focus. Midday and evening: only log where you are. Inbox is sorted in the weekly review. No Copilot-drafted logs for now. Check: sidebar says Focus; the morning review has two steps.
   2. Task pane order: title and steps, Focus button, List, Due date (and reminder), Repeat, Follow-ups, Notes, Created and Delete. A **Log** button puts "<date>: stopped at . Next: ." at the top of Notes. Check: click Log and type.
   3. Pin a task: it stays in the pane while you change lists; opening another task shows a "Back to pinned" link. Check: pin one, visit two lists, open another task, go back.
@@ -21,7 +21,7 @@ None.
 
 ## Ready
 
-Nothing.
+- Keep a half-typed step with its task: today the text stays in **+ Add step** when another task opens, so Enter would add it to the wrong task. Older than v11.
 
 ## Done
 
