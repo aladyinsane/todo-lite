@@ -524,6 +524,17 @@ function addLogLine(notes, date) {
   const has = notes.split("\n")[0].trimEnd() === line;
   return { notes: has ? notes : line + (notes ? "\n" + notes : ""), cursor: start.length };
 }
+// The Planned heading a due date goes under. Weeks run Monday to Sunday, and a week wins over the month.
+const PLANNED_GROUPS = ["Overdue", "This Week", "Next Week", "Rest of This Month", "Later"];
+function plannedGroup(due, day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const toSunday = (7 - new Date(y, m - 1, d).getDay()) % 7;
+  const ends = (n) => dateKey(new Date(y, m - 1, d + toSunday + n));
+  if (due < day) return "Overdue";
+  if (due <= ends(0)) return "This Week";
+  if (due <= ends(7)) return "Next Week";
+  return due.slice(0, 7) === day.slice(0, 7) ? "Rest of This Month" : "Later";
+}
 // ==DATA END==
 
 // ---------- storage ----------
@@ -1318,6 +1329,12 @@ function renderMain() {
     $("openTasks").replaceChildren(...data.lists.flatMap((l) => {
       const inList = open.filter((t) => t.listId === l.id);
       return inList.length ? [el("li", { className: "groupHead", textContent: l.name }), ...nestedRows(inList)] : [];
+    }));
+  } else if (view.type === "planned") {
+    const day = today();
+    $("openTasks").replaceChildren(...PLANNED_GROUPS.flatMap((g) => {
+      const inGroup = open.filter((t) => plannedGroup(t.due, day) === g);
+      return inGroup.length ? [el("li", { className: "groupHead", textContent: g }), ...inGroup.map((t) => taskRow(t))] : [];
     }));
   } else if (isList) {
     $("openTasks").replaceChildren(...nestedRows(open));

@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -209,4 +209,31 @@ test("Log: a dated line goes above the notes, the cursor after 'stopped at', and
   assert.equal(addLogLine("", "2027-01-05").notes, line);
   assert.equal(addLogLine(r.notes, "2027-01-05").notes, r.notes);
   assert.equal(addLogLine(r.notes, "2027-01-06").notes, "1/6: stopped at . Next: .\n" + r.notes);
+});
+
+test("Planned: each due date lands in one group, weeks Monday to Sunday", () => {
+  const tue = "2027-01-05";
+  const cases = {
+    "2027-01-04": "Overdue", "2027-01-05": "This Week", "2027-01-10": "This Week",
+    "2027-01-11": "Next Week", "2027-01-17": "Next Week",
+    "2027-01-18": "Rest of This Month", "2027-01-31": "Rest of This Month",
+    "2027-02-01": "Later", "2028-01-20": "Later",
+  };
+  for (const [due, group] of Object.entries(cases)) assert.equal(plannedGroup(due, tue), group, due);
+});
+
+test("Planned: on a Sunday this week ends today; on a Monday it has six days left", () => {
+  assert.equal(plannedGroup("2027-01-10", "2027-01-10"), "This Week");
+  assert.equal(plannedGroup("2027-01-11", "2027-01-10"), "Next Week");
+  assert.equal(plannedGroup("2027-01-17", "2027-01-11"), "This Week");
+  assert.equal(plannedGroup("2027-01-18", "2027-01-11"), "Next Week");
+});
+
+test("Planned: weeks cross the end of the year, and the clock changes", () => {
+  assert.equal(plannedGroup("2027-01-03", "2026-12-29"), "This Week");
+  assert.equal(plannedGroup("2027-01-04", "2026-12-29"), "Next Week");
+  assert.equal(plannedGroup("2027-01-11", "2026-12-29"), "Later");
+  assert.equal(plannedGroup("2027-03-14", "2027-03-10"), "This Week");
+  assert.equal(plannedGroup("2027-03-15", "2027-03-10"), "Next Week");
+  assert.equal(plannedGroup("2027-11-08", "2027-11-03"), "Next Week");
 });

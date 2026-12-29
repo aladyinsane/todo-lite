@@ -23,7 +23,7 @@ Next time you open the page, click **Open** and allow access in Edge's prompt.
 - **Pin** (the pin icon at the top of the task pane) keeps a task open while you look at other lists. Open another task and **Back to pinned** takes you back. Click the icon again to unpin it.
 - **+ Log** (above Notes in the task pane) adds a line for today at the top of Notes, `12/29: stopped at . Next: .`, for you to fill in.
 - **Copy for Copilot** (sidebar) copies the weekly review prompt and your open tasks. Paste it into Copilot Chat; see `docs/reviews.md`.
-- **Planned** shows every task with a due date.
+- **Planned** shows every task with a due date, grouped: Overdue, This Week, Next Week, Rest of This Month, Later. Weeks run Monday to Sunday.
 - **Tags**: put `#project` in a task title. Click any tag to see its tasks grouped by list. **Untagged** shows tasks with no tag.
 - **Search**: type in the box at the top of the sidebar. It finds tasks whose title, steps or notes contain every word you type. Esc clears it.
 - **Archive**: open **Completed** and click **Archive** to move tasks completed over 30 days ago to `archive-<year>.json`.
