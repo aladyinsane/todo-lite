@@ -961,12 +961,7 @@ async function openFile() {
 
 // If another device (OneDrive) or an editor changed the file, reload it. Checked on focus and every 30 seconds.
 // With unsaved edits, a save is queued instead; it finds the change and asks.
-// One check at a time: anyone who asks during a check waits for that one, so the file is never loaded twice over an edit.
-let checking = null;
-function checkForOutsideChanges() {
-  return checking ??= lookForOutsideChanges().finally(() => { checking = null; });
-}
-async function lookForOutsideChanges() {
+async function checkForOutsideChanges() {
   if (!dir || readOnly || saving || saveTimer || archiving || !$("gate").hidden) return;
   const seq = editSeq;
   try {
@@ -1671,30 +1666,25 @@ function checkReminders() {
   $("reminders").hidden = !due.length;
   $("reminders").replaceChildren(...due.map((t) => el("div", { className: "row" },
     el("span", { textContent: t.title }), el("span", { className: "when", textContent: fmtRemind(t.remind) }),
-    el("button", { className: "linkBtn", textContent: "Open", onclick: () => seeReminder(t.id, t.remind, true) }),
-    el("button", { className: "linkBtn", textContent: "Dismiss", onclick: () => seeReminder(t.id, t.remind, false) }))));
+    el("button", { className: "linkBtn", textContent: "Open", onclick: () => openReminder(t.id) }),
+    el("button", { className: "linkBtn", textContent: "Dismiss", onclick: () => { const x = taskById(t.id); if (x) update(x, { remindSeen: x.remind }); } }))));
 }
 function notify(t) {
   try {
     if (Notification.permission !== "granted") return null;
-    const { id, remind } = t;
     const n = new Notification(t.title, { body: "Reminder, " + fmtRemind(t.remind), tag: t.id, requireInteraction: true });
-    n.onclick = () => { window.focus(); seeReminder(id, remind, true); };
+    n.onclick = () => { window.focus(); openReminder(t.id); };
     return n;
   } catch { return null; }
 }
-// Open or Dismiss: the time shown has been seen. If the task has a new time by now, that one still reminds.
-async function seeReminder(id, shown, open) {
-  // A notification can be clicked while the cursor is in another task's notes: leave that box first, so it can't
-  // keep the old text and save it to this task.
-  if (open) document.activeElement?.blur?.();
-  // This click often brings the page back to the front. Load any outside change first, or marking the reminder seen
-  // would count as an unsaved edit and the page would ask which version to keep.
-  await checkForOutsideChanges();
+function openReminder(id) {
   const t = taskById(id);
   if (!t || readOnly || !$("gate").hidden) return;
-  if (open) selectedId = id;
-  update(t, { remindSeen: shown });
+  // A notification can be clicked while the cursor is in another task's notes: leave that box first, so it can't
+  // keep the old text and save it to this task.
+  document.activeElement?.blur?.();
+  selectedId = id;
+  update(t, { remindSeen: t.remind });
 }
 const canNotify = () => ("Notification" in window ? Notification.permission : "denied");
 async function askToNotify() {
