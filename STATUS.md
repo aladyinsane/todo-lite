@@ -11,6 +11,13 @@ None.
 ## In progress
 
 - At work: Lauren is trying set times in v10, lists unchanged: plan the day each morning, log status midday and evening. Next: when Lauren is ready, they say how it went.
+- v11 (one PR, built in a worktree; waiting for Lauren's OK on these steps):
+  1. Rename My Day to "Working on" in the app and docs; cut the morning review to two steps, with flags and Inbox at midday. Check: sidebar says "Working on"; the morning review has two steps.
+  2. Task pane in Lauren's order, plus a **Log** button that puts "<date>: stopped at . Next: ." at the top of Notes. Check: click Log and type.
+  3. Pin a task: it stays in the pane while you change lists; opening another task shows a "Back to pinned" link. Check: pin one, visit two lists, open another task, go back.
+  4. Planned in groups: Overdue, This Week, Next Week, Rest of This Month, Later. Check: each due date sits in the right group.
+  5. Reminders: a date and time on a task, shown as an Edge notification and a banner in the app; missed ones show when the app wakes. Repeating tasks keep the time, so midday and evening logging can remind you. Check: set one for two minutes from now and switch windows.
+  6. A fresh qa-peer checks it all, then Lauren merges and copies `tasks.html` to work.
 
 ## Ready
 
