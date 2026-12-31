@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -291,4 +291,21 @@ test("waiting lines: a task without any has none; a hand-edited file can't break
     { id: "new", text: "Sam", check: "2026-12-31" }, { id: "b", text: "(not said)", check: "2026-12-31" },
   ]);
   assert.deepEqual(read("Sam"), []);
+});
+
+test("waiting lines: the soonest shows on the row; a line is due from its day on", () => {
+  const a = { id: "a", text: "IT", check: "2027-01-12" }, b = { id: "b", text: "Sam", check: "2027-01-07" };
+  assert.equal(nextWait({ waiting: [a, b] }), b);
+  assert.equal(nextWait({}), null);
+  const t = { waiting: [a, b] };
+  assert.equal(waitDue(t, "2027-01-06"), false);
+  assert.equal(waitDue(t, "2027-01-07"), true);
+  assert.equal(waitDue(t, "2027-01-08"), true);
+  assert.equal(waitDue({}, "2027-01-08"), false);
+});
+
+test("Got it: only that line goes, and a dated note goes above the notes", () => {
+  const a = { id: "a", text: "IT", check: "2027-01-12" }, b = { id: "b", text: "Sam", check: "2027-01-07" };
+  assert.deepEqual(gotIt({ waiting: [a, b], notes: "Old" }, b, "2027-01-07"), { waiting: [a], notes: "1/7: got it: Sam\nOld" });
+  assert.deepEqual(gotIt({ waiting: [a], notes: "" }, a, "2027-01-07"), { waiting: [], notes: "1/7: got it: IT" });
 });

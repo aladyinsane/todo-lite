@@ -102,7 +102,8 @@
   .task .body { flex: 1; min-width: 0; }
   .task.done .title { text-decoration: line-through; color: var(--muted); }
   .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 10px; }
-  .meta svg { vertical-align: -2px; margin-right: 4px; }
+  .meta svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; }
+  .meta span { min-width: 0; overflow-wrap: anywhere; }
   .meta .overdue { color: var(--danger); }
   #completedBox { margin-top: 18px; }
   #archiveBtn { margin: 0 0 6px -8px; font-size: 12px; }
@@ -137,6 +138,9 @@
   #waitHead { margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--accent); }
   #dWait svg { vertical-align: -2px; }
   #dWaits li { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--accent); }
+  #dWaits .acts { display: flex; gap: 16px; margin-top: 4px; }
+  #dWaits .acts button { padding: 2px 0; color: var(--accent); }
+  #dWaits .acts [hidden] { display: none; }
   #dWaits .row { align-items: flex-start; }
   #dWaits textarea { flex: 1; min-width: 0; border: 0; padding: 2px 0; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
   #dWait, #waitForm { margin-top: 8px; }
@@ -563,6 +567,15 @@ const waitsOf = (t) => t.waiting || [];
 // The lines as read from the file. One with no usable date (e.g. after a hand edit) is checked today, so it isn't lost.
 const readWaits = (waiting, day, makeId) => (Array.isArray(waiting) ? waiting : []).filter((w) => w && typeof w === "object")
   .map((w) => ({ ...w, id: w.id || makeId(), text: String(w.text || "(not said)"), check: /^\d{4}-\d\d-\d\d$/.test(w.check) ? w.check : day }));
+// The line to check soonest, or null. It is what the task's row shows.
+const nextWait = (t) => waitsOf(t).reduce((a, w) => (a && a.check <= w.check ? a : w), null);
+// A task comes back to Focus on the day one of its lines is to be checked, and stays until that line is dealt with.
+const waitDue = (t, day) => waitsOf(t).some((w) => w.check <= day);
+// Got it: the line goes, and a dated note at the top of Notes says it came (dated like the Log line).
+const gotIt = (t, line, day) => ({
+  waiting: waitsOf(t).filter((w) => w !== line),
+  notes: `${day.split("-").slice(1).map(Number).join("/")}: got it: ${line.text}` + (t.notes ? "\n" + t.notes : ""),
+});
 // Moves task `id` to just before (or after) task `targetId`. One order serves every view, so Focus and the lists stay in step.
 function moveTask(tasks, id, targetId, after) {
   const from = tasks.findIndex((t) => t.id === id);
@@ -1147,8 +1160,8 @@ function setFocusOn(on) {
 let shownAnyway = null; // the view (the same object) that Show anyway was clicked on, until you leave it
 // Focus was called My Day until v11; the saved fields keep their old names (myDay, myDayOff).
 // Focus: tasks added to it (they stay until removed or completed), plus open tasks due today or
-// overdue (worked out, not saved); completed ones show under Completed on the day they were completed.
-const dueNow = (t) => !!t.due && t.due <= today();
+// overdue, or with a waiting line to check (worked out, not saved); completed ones show under Completed on the day they were completed.
+const dueNow = (t) => (!!t.due && t.due <= today()) || waitDue(t, today());
 // Before v8 a task added to Focus left it at midnight; those older additions stay off.
 const MY_DAY_KEEPS_FROM = "2026-12-18";
 const addedToMyDay = (t) => !!t.myDay && (t.myDay >= MY_DAY_KEEPS_FROM || t.myDay === today());
@@ -1204,6 +1217,11 @@ function addTask(title) {
 function toggleDone(t) {
   t.done = !t.done;
   t.completedAt = t.done ? new Date().toISOString() : null;
+  if (t.done && waitsOf(t).length) {
+    // A done task waits on nothing. If a line is what put it in Focus, it still shows under Completed there today.
+    if (inMyDay(t)) t.myDay = today();
+    t.waiting = undefined;
+  }
   if (t.done) {
     data.tasks = withoutOpenFollowUps(data.tasks, [t.id]);
     if (selectedId && !taskById(selectedId)) selectedId = null;
@@ -1360,6 +1378,9 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
     r.append(fmtRemind(t.remind));
     meta.append(r);
   }
+  const w = t.done ? null : nextWait(t), more = waitsOf(t).length - 1;
+  if (w) meta.append(el("span", { className: w.check < today() ? "overdue" : "", title: "Waiting on" }, $("dWait").querySelector("svg").cloneNode(true),
+    `${w.text}, check ${w.check === today() ? "today" : fmtDate(w.check)}${more ? ` (+${more} more)` : ""}`));
   const nf = t.done || hasSubs ? null : nextFollowUp(data.tasks, t.id);
   if (nf != null) meta.append(el("span", { className: nf && nf < today() ? "overdue" : "", textContent: "↪ Follow up " + (nf ? fmtDate(nf) : "(no date)") }));
   if (t.recurrence && !t.done) meta.append(el("span", { textContent: "↻ " + Recur.describe(t.recurrence), title: "Repeats" }));
@@ -1566,12 +1587,23 @@ function renderWaiting(t) {
   waitsFor = t.id;
   $("dWaits").replaceChildren(...waitsOf(t).map((w) => {
     const date = el("input", { type: "date", value: w.check, ariaLabel: "Check again" });
-    date.onchange = () => { if (date.value) { w.check = date.value; save(); renderMain(); } };
+    const still = el("button", { className: "linkBtn", textContent: "Still waiting", title: "Check again in a week" });
+    still.onclick = () => { w.check = inAWeek(today()); save(); render(); };
+    still.hidden = w.check > today();
+    date.onchange = () => {
+      if (!date.value) return;
+      w.check = date.value;
+      still.hidden = w.check > today();
+      if (!still.hidden) t.myDayOff = null; // like a new due date, it undoes "off for today"
+      save(); render();
+    };
+    const got = el("button", { className: "linkBtn", textContent: "Got it", title: "Clears this line and adds a dated note" });
+    got.onclick = () => update(t, gotIt(t, w, today()));
     date.onblur = () => { date.value = w.check; }; // a line always has a date
     const del = el("button", { className: "del", textContent: "✕", title: "Remove" });
     del.onclick = () => update(t, { waiting: waitsOf(t).filter((x) => x !== w) });
     return el("li", {}, el("div", { className: "row" }, lineBox(w, "text", "Waiting on"), del),
-      el("label", {}, "Check again ", date));
+      el("label", {}, "Check again ", date), el("div", { className: "acts" }, still, got));
   }));
 }
 function closeWaitForm() {
@@ -1733,7 +1765,7 @@ $("waitForm").onsubmit = (e) => {
   if (!text) { $("waitText").focus(); return; }
   const line = { id: newId(), text, check: $("waitDate").value || inAWeek(today()) };
   closeWaitForm();
-  update(t, { waiting: [...waitsOf(t), line] });
+  update(t, { waiting: [...waitsOf(t), line], ...(line.check <= today() && { myDayOff: null }) });
 };
 $("waitCancel").onclick = closeWaitForm;
 $("waitForm").onkeydown = (e) => { if (e.key === "Escape") $("waitCancel").click(); };
