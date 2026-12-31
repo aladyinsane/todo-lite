@@ -87,6 +87,7 @@
   #addedNote .linkBtn { color: var(--accent); }
   #main.blurred #openTasks, #main.blurred #completedBox { filter: blur(8px); opacity: .6; user-select: none; }
   #addTask { margin: 18px 0 10px; }
+  #addTask[hidden] ~ #openTasks { margin-top: 18px; } /* Search and Waiting have no add box */
   #addTask input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
   #addTask input:focus { border-color: var(--accent); }
   ul.tasks { list-style: none; margin: 0; padding: 0; }
@@ -571,6 +572,9 @@ const readWaits = (waiting, day, makeId) => (Array.isArray(waiting) ? waiting : 
 const nextWait = (t) => waitsOf(t).reduce((a, w) => (a && a.check <= w.check ? a : w), null);
 // A task comes back to Focus on the day one of its lines is to be checked, and stays until that line is dealt with.
 const waitDue = (t, day) => waitsOf(t).some((w) => w.check <= day);
+// The Waiting page: every open task's lines, soonest first.
+const waitRows = (tasks) => tasks.filter((t) => !t.done).flatMap((t) => waitsOf(t).map((w) => ({ t, w })))
+  .sort((a, b) => a.w.check.localeCompare(b.w.check));
 // Got it: the line goes, and a dated note at the top of Notes says it came (dated like the Log line).
 const gotIt = (t, line, day) => ({
   waiting: waitsOf(t).filter((w) => w !== line),
@@ -1138,7 +1142,7 @@ async function start() {
 
 // ---------- state ----------
 let data = emptyData();
-let view = { type: "myday" };   // myday | planned | list (id) | tag (tag) | untagged | search (q)
+let view = { type: "myday" };   // myday | planned | waiting | list (id) | tag (tag) | untagged | search (q)
 let selectedId = null;
 
 const listById = (id) => data.lists.find((l) => l.id === id);
@@ -1174,15 +1178,16 @@ const inMyDay = (t) => (addedToMyDay(t) || dueInDay(t)) && (!t.done || doneToday
 const TAG_RE = /(^|\s)#([\p{L}\p{M}\p{N}_-]+)/gu;
 const tagsOf = (title) => [...title.matchAll(TAG_RE)].map((m) => m[2].toLowerCase());
 
-// Search: every word must appear in the title, a step or the notes (case ignored).
+// Search: every word must appear in the title, a step, a waiting line or the notes (case ignored).
 function matches(t, q) {
-  const text = [t.title, t.notes, ...t.steps.map((s) => s.title)].join("\n").toLowerCase();
+  const text = [t.title, t.notes, ...t.steps.map((s) => s.title), ...waitsOf(t).map((w) => w.text)].join("\n").toLowerCase();
   return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => text.includes(w));
 }
 
 function tasksInView() {
   if (view.type === "myday") return data.tasks.filter(inMyDay);
   if (view.type === "planned") return data.tasks.filter((t) => t.due).sort((a, b) => a.due.localeCompare(b.due));
+  if (view.type === "waiting") return data.tasks.filter((t) => !t.done && waitsOf(t).length);
   if (view.type === "tag") return data.tasks.filter((t) => tagsOf(t.title).includes(view.tag));
   if (view.type === "untagged") return data.tasks.filter((t) => !tagsOf(t.title).length);
   if (view.type === "search") return data.tasks.filter((t) => matches(t, view.q));
@@ -1290,6 +1295,7 @@ function renderNav() {
   $("smartNav").replaceChildren(
     navItem("Focus", open.filter(inMyDay).length, view.type === "myday", () => go({ type: "myday" })),
     navItem("Planned", open.filter((t) => t.due).length, view.type === "planned", () => go({ type: "planned" })),
+    navItem("Waiting", waitRows(data.tasks).length, view.type === "waiting", () => go({ type: "waiting" })),
   );
   $("listNav").replaceChildren(...data.lists.map((l) => {
     const b = navItem(l.name, open.filter((t) => t.listId === l.id).length, view.type === "list" && view.id === l.id, () => go({ type: "list", id: l.id }));
@@ -1432,12 +1438,22 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
   return li;
 }
 
+// A row of the Waiting page: the line, then its day, its task and that task's list. Clicking it opens the task.
+function waitRow({ t, w }) {
+  const li = el("li", { className: "task" + (t.id === selectedId ? " selected" : "") },
+    el("div", { className: "body" }, el("div", { className: "title", textContent: w.text }), el("div", { className: "meta" },
+      el("span", { className: w.check < today() ? "overdue" : "", textContent: "Check " + (w.check === today() ? "today" : fmtDate(w.check)) }),
+      el("span", { textContent: t.title }), el("span", { textContent: listById(t.listId)?.name || "" }))));
+  li.onclick = () => { selectedId = t.id; render(); };
+  return li;
+}
+
 function renderMain() {
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
-  $("viewTitle").textContent = view.type === "myday" ? "Focus" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
+  $("viewTitle").textContent = view.type === "myday" ? "Focus" : view.type === "planned" ? "Planned" : view.type === "waiting" ? "Waiting" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
   $("renameList").hidden = $("deleteList").hidden = !isList;
-  $("addTask").hidden = view.type === "search";
+  $("addTask").hidden = view.type === "search" || view.type === "waiting"; // a waiting line is added on its task
   const on = focusOn();
   $("focusBtn").hidden = view.type !== "myday";
   $("focusBtn").className = "linkBtn" + (on ? " on" : "");
@@ -1459,7 +1475,7 @@ function renderMain() {
 
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
-  const sub = [view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "", hoursLine(open)];
+  const sub = [view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "", view.type === "waiting" ? "" : hoursLine(open)];
   $("viewSub").textContent = sub.filter(Boolean).join(" · ");
   const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
   // Tasks of one list, each with its follow-ups under it.
@@ -1480,12 +1496,14 @@ function renderMain() {
       const inGroup = open.filter((t) => plannedGroup(t.due, day) === g);
       return inGroup.length ? [el("li", { className: "groupHead", textContent: g }), ...inGroup.map((t) => taskRow(t))] : [];
     }));
+  } else if (view.type === "waiting") {
+    $("openTasks").replaceChildren(...waitRows(open).map(waitRow));
   } else if (isList) {
     $("openTasks").replaceChildren(...nestedRows(open));
   } else {
     $("openTasks").replaceChildren(...open.map((t) => taskRow(t)));
   }
-  if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: view.type === "search" ? (done.length ? "No open tasks match." : "No tasks match.") : "No open tasks here." }));
+  if (!open.length) $("openTasks").append(el("li", { className: "empty", textContent: view.type === "search" ? (done.length ? "No open tasks match." : "No tasks match.") : view.type === "waiting" ? "Not waiting on anything." : "No open tasks here." }));
   $("doneTasks").replaceChildren(...done.map((t) => taskRow(t)));
   $("doneCount").textContent = done.length;
   $("completedBox").hidden = !done.length;
@@ -1598,7 +1616,12 @@ function renderWaiting(t) {
       save(); render();
     };
     const got = el("button", { className: "linkBtn", textContent: "Got it", title: "Clears this line and adds a dated note" });
-    got.onclick = () => update(t, gotIt(t, w, today()));
+    got.onclick = () => {
+      const was = inMyDay(t);
+      Object.assign(t, gotIt(t, w, today()));
+      if (was && !inMyDay(t)) t.myDay = today(); // in Focus only for this line: it stays, as now it can be worked on
+      save(); render();
+    };
     date.onblur = () => { date.value = w.check; }; // a line always has a date
     const del = el("button", { className: "del", textContent: "✕", title: "Remove" });
     del.onclick = () => update(t, { waiting: waitsOf(t).filter((x) => x !== w) });

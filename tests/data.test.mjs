@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt, waitRows } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt, waitRows };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -262,7 +262,7 @@ test("blur: only while focus is on, and never Focus or Search", () => {
   assert.equal(isBlurred(false, list, null), false);
   assert.equal(isBlurred(true, { type: "myday" }, null), false);
   assert.equal(isBlurred(true, { type: "search", q: "x" }, null), false);
-  for (const v of [list, { type: "planned" }, { type: "tag", tag: "x" }, { type: "untagged" }]) assert.equal(isBlurred(true, v, null), true);
+  for (const v of [list, { type: "planned" }, { type: "waiting" }, { type: "tag", tag: "x" }, { type: "untagged" }]) assert.equal(isBlurred(true, v, null), true);
 });
 
 test("blur: Show anyway covers that visit only; opening the list again blurs it again", () => {
@@ -308,4 +308,13 @@ test("Got it: only that line goes, and a dated note goes above the notes", () =>
   const a = { id: "a", text: "IT", check: "2027-01-12" }, b = { id: "b", text: "Sam", check: "2027-01-07" };
   assert.deepEqual(gotIt({ waiting: [a, b], notes: "Old" }, b, "2027-01-07"), { waiting: [a], notes: "1/7: got it: Sam\nOld" });
   assert.deepEqual(gotIt({ waiting: [a], notes: "" }, a, "2027-01-07"), { waiting: [], notes: "1/7: got it: IT" });
+});
+
+test("Waiting page: every line of every open task, soonest first; a done task has none", () => {
+  const w = (text, check) => ({ id: text, text, check });
+  const tasks = [
+    { title: "A", waiting: [w("late", "2027-01-12"), w("soon", "2027-01-05")] }, { title: "B" },
+    { title: "C", waiting: [w("mid", "2027-01-07")] }, { title: "D", done: true, waiting: [w("no", "2027-01-01")] },
+  ];
+  assert.deepEqual(waitRows(tasks).map((r) => [r.w.text, r.t.title]), [["soon", "A"], ["mid", "C"], ["late", "A"]]);
 });
