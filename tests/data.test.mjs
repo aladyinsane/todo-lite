@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -113,21 +113,12 @@ test("hours: the total line counts tasks with no estimate", () => {
   assert.equal(hoursLine([{ title: "A (~2h)" }, { title: "Follow up: A", followUpOf: "a" }]), "About 2 h"); // follow-ups are not "not estimated"
 });
 
-test("copy for Copilot: prompt, then open tasks by list with steps, due date and a short note", () => {
-  const lists = [{ id: "l1", name: "Inbox" }, { id: "l2", name: "Later" }, { id: "l3", name: "This Week" }];
-  const tasks = [
-    { listId: "l3", title: "Draft dashboard (~3h)", due: "2026-12-19", done: false, notes: "Sam wants\n5 measures",
-      steps: [{ title: "List measures", done: true }, { title: "Sketch", done: false }] },
-    { listId: "l1", title: "Email Dana", due: null, done: false, notes: "x".repeat(250), steps: [] },
-    { listId: "l1", title: "Old one", due: null, done: true, notes: "", steps: [] },
-  ];
-  const text = copilotText(lists, tasks, "2026-12-18");
-  assert.ok(text.startsWith("Below is my to-do list"));
-  const after = text.slice(text.indexOf("My tasks on 2026-12-18:"));
-  assert.equal(after, [
-    "My tasks on 2026-12-18:", "", "## Inbox", "- Email Dana", "  Note: " + "x".repeat(200) + "...",
-    "", "## This Week", "- Draft dashboard (~3h) [due 2026-12-19]", "  - [x] List measures", "  - [ ] Sketch", "  Note: Sam wants 5 measures",
-  ].join("\n"));
+test("folder path: from the page's own address, only if it is in the tasks folder", () => {
+  assert.equal(folderPath("file:///C:/Users/me/My%20Tasks/tasks.html", "My Tasks"), "C:\\Users\\me\\My Tasks");
+  assert.equal(folderPath("file:///C:/Users/me/tasks/tasks.html?test#x", "Tasks"), "C:\\Users\\me\\tasks");
+  assert.equal(folderPath("file://server/share/Tasks/tasks.html", "Tasks"), "\\\\server\\share\\Tasks");
+  assert.equal(folderPath("file:///C:/Users/me/Downloads/tasks.html", "Tasks"), null); // page is somewhere else
+  assert.equal(folderPath("http://127.0.0.1/Tasks/tasks.html", "Tasks"), null);
 });
 
 test("follow-ups: due the next workday, titled with the task's tags but not its hours", () => {

@@ -16,9 +16,10 @@ A short morning look, two quick logs a day, and one weekly review. Sorting happe
 2. Focus: read the top note on each task, pick one and start.
    "↪ <task>" is a follow-up: send the nudge, then click "Done, again in a week".
    It arrived? Click For: to open the task and complete it.
+3. Focus: click Start focus. The other pages blur until tomorrow.
 ```
 
-A new ask during the day goes in Inbox. If it can't wait for the weekly review, also click **★ Add to Focus** on it.
+A new ask during the day goes in Inbox: with focus on, type it in Focus and it lands there. If it can't wait for the weekly review, also click **★ Add to Focus**.
 
 ## Midday and evening
 
@@ -30,7 +31,8 @@ Log where you are: open each task you touched, click + Log (above Notes) and fil
 ## Weekly review (Monday morning, 30 minutes)
 
 ```text
-1. Copy for Copilot (bottom of the sidebar): paste into Copilot Chat (Work) and send.
+1. End focus if it's on. Click the file name (bottom of the sidebar), paste into File Explorer's address bar,
+   and attach tasks.json to your weekly Copilot prompt.
 2. Inbox: copy Copilot's box of missing tasks, click + Add a task, press Ctrl+V.
 3. Search: find each task Copilot says is done or changed, and complete, change or move it.
 4. Inbox: move every task to This Week or Later.
