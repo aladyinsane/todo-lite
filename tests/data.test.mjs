@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -284,4 +284,9 @@ test("blur: the message counts what is in Focus", () => {
   assert.equal(blurText(4), "You chose 4 things for Focus.");
   assert.equal(blurText(1), "You chose 1 thing for Focus.");
   assert.equal(blurText(0), "Nothing is left in Focus.");
+});
+
+test("added note: says where new tasks went", () => {
+  assert.equal(addedText(1, "Inbox"), "Added to Inbox, not Focus.");
+  assert.equal(addedText(3, "Inbox"), "Added 3 tasks to Inbox, not Focus.");
 });
