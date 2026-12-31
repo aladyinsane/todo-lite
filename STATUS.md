@@ -28,7 +28,7 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 ## Ready
 - Delete `convert-follow-ups.html`, `tests/convert.test.mjs` and the README's "Moving from v11 to v12" section, once Lauren has converted at work.
 
-- Keep a half-typed step with its task: today the text stays in **+ Add step** when another task opens, so Enter would add it to the wrong task. Older than v11.
+- Keep a half-typed step or waiting line with its task (ticking the task complete loses a waiting line not yet added): today the text stays in **+ Add step** when another task opens, so Enter would add it to the wrong task. Older than v11.
 
 ## Done
 
