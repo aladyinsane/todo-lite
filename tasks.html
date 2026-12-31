@@ -133,7 +133,14 @@
   #dSteps li { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; }
   #dSteps li textarea { flex: 1; min-width: 0; border: 0; padding: 2px 0; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
   #dSteps li.done textarea { text-decoration: line-through; color: var(--muted); }
-  #dSteps .del { border: 0; background: none; color: var(--muted); }
+  #dWaits { list-style: none; margin: 0; padding: 0; }
+  #dWaits li { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--accent); }
+  #dWaits .row { align-items: flex-start; }
+  #dWaits textarea { flex: 1; min-width: 0; border: 0; padding: 2px 0; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
+  #dWait, #waitForm { margin-top: 8px; }
+  #waitForm .row { margin: 0; }
+  #waitText { width: 100%; margin-bottom: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; }
+  #dSteps .del, #dWaits .del { border: 0; background: none; color: var(--muted); }
   #addStep input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #addStep input::placeholder { color: var(--accent); }
   #detail label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
@@ -214,7 +221,17 @@
       <ul id="dSteps"></ul>
       <form id="addStep"><input placeholder="+ Add step" aria-label="Add step"></form>
     </div>
-    <div class="card"><button class="wide" id="dMyDay"></button></div>
+    <div class="card">
+      <button class="wide" id="dMyDay"></button>
+      <ul id="dWaits"></ul>
+      <button class="wide" id="dWait">⏳ Waiting</button>
+      <form id="waitForm" hidden>
+        <label for="waitText">Waiting on</label>
+        <input id="waitText" placeholder="Such as: IT to fix the secret" autocomplete="off">
+        <label for="waitDate">Check again</label>
+        <div class="row"><input type="date" id="waitDate"><button type="submit" class="primary">Add</button><button type="button" class="linkBtn" id="waitCancel">Cancel</button></div>
+      </form>
+    </div>
     <div class="card">
       <label for="dList">List</label>
       <select id="dList" class="wide"></select>
@@ -539,6 +556,11 @@ function followUpShown(taskTitle, sub) {
 }
 // When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
 const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
+// A task's waiting lines: [{ id, text, check }], check = the day to look again. Most tasks have none, so no field.
+const waitsOf = (t) => t.waiting || [];
+// The lines as read from the file. One with no usable date (e.g. after a hand edit) is checked today, so it isn't lost.
+const readWaits = (waiting, day, makeId) => (Array.isArray(waiting) ? waiting : []).filter((w) => w && typeof w === "object")
+  .map((w) => ({ ...w, id: w.id || makeId(), text: String(w.text || "(not said)"), check: /^\d{4}-\d\d-\d\d$/.test(w.check) ? w.check : day }));
 // Moves task `id` to just before (or after) task `targetId`. One order serves every view, so Focus and the lists stay in step.
 function moveTask(tasks, id, targetId, after) {
   const from = tasks.findIndex((t) => t.id === id);
@@ -686,6 +708,7 @@ async function readFile() {
     steps: [], notes: "", due: null, myDay: null, done: false, completedAt: null, createdAt: new Date().toISOString(),
     ...t, id: t.id || newId(), title: String(t.title ?? "(no title)"), listId: listIdOrFirst(parsed.lists, t.listId),
     steps: Array.isArray(t.steps) ? t.steps : [], notes: String(t.notes ?? ""),
+    ...(t.waiting && { waiting: readWaits(t.waiting, today(), newId) }),
   }));
   return { data: parsed, lastModified: file.lastModified, text };
 }
@@ -1189,7 +1212,7 @@ function toggleDone(t) {
     const due = Recur.next(r, t.due || today(), today());
     if (due) {
       const n = {
-        ...t, id: newId(), done: false, completedAt: null, due, myDay: null, myDayOff: null, nextId: undefined,
+        ...t, id: newId(), done: false, completedAt: null, due, myDay: null, myDayOff: null, nextId: undefined, waiting: undefined,
         steps: t.steps.map((s) => ({ ...s, id: newId(), done: false })),
         recurrence: { ...r, occurrence: (r.occurrence || 1) + 1 },
         createdAt: new Date().toISOString(),
@@ -1449,6 +1472,26 @@ function renderMain() {
 }
 
 let stepsFor = null;       // the task whose steps are shown in the detail pane
+let waitsFor = null;       // the same for its waiting lines
+// A one-line text box for a step or a waiting line, saved as you type into obj[key].
+function lineBox(obj, key, label) {
+  const input = el("textarea", { value: obj[key], rows: 1, ariaLabel: label });
+  let orig = obj[key];
+  const putBack = () => { if (obj[key] !== orig) { obj[key] = orig; save(); renderMain(); } input.value = orig; };
+  input.onfocus = () => { orig = obj[key]; };
+  input.oninput = () => {
+    // It is one line: a pasted line break becomes a space.
+    if (/[\r\n]/.test(input.value)) { const at = input.selectionStart; input.value = input.value.replace(/\r?\n|\r/g, " "); input.selectionStart = input.selectionEnd = at; }
+    const v = input.value.trim(); if (v && v !== obj[key]) { obj[key] = v; save(); renderMain(); }
+  };
+  // Emptied (e.g. by holding Backspace, which saves each letter): put back the text from before the edit.
+  input.onchange = () => { if (!input.value.trim()) putBack(); };
+  input.onkeydown = (e) => {
+    if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+    if (e.key === "Escape") { putBack(); input.blur(); }
+  };
+  return input;
+}
 function renderDetail() {
   const t = selectedId && taskById(selectedId);
   $("detail").hidden = $("resizer").hidden = !t;
@@ -1473,25 +1516,14 @@ function renderDetail() {
       c.onclick = () => { s.done = !s.done; save(); render(); };
       const del = el("button", { className: "del", textContent: "✕", title: "Delete step" });
       del.onclick = () => { t.steps = t.steps.filter((x) => x !== s); save(); render(); };
-      const input = el("textarea", { value: s.title, rows: 1, ariaLabel: "Step" });
-      let orig = s.title;
-      input.onfocus = () => { orig = s.title; };
-      input.oninput = () => {
-        // A step is one line: a pasted line break becomes a space.
-        if (/[\r\n]/.test(input.value)) { const at = input.selectionStart; input.value = input.value.replace(/\r?\n|\r/g, " "); input.selectionStart = input.selectionEnd = at; }
-        const v = input.value.trim(); if (v && v !== s.title) { s.title = v; save(); renderMain(); }
-      };
-      // Emptied (e.g. by holding Backspace, which saves each letter): put back the text from before the edit.
-      input.onchange = () => { if (!input.value.trim()) { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; } };
-      input.onkeydown = (e) => {
-        if (e.key === "Enter") { e.preventDefault(); input.blur(); }
-        if (e.key === "Escape") { if (s.title !== orig) { s.title = orig; save(); renderMain(); } input.value = orig; input.blur(); }
-      };
+      const input = lineBox(s, "title", "Step");
       return el("li", { className: s.done ? "done" : "" }, c, input, del);
     }));
   }
   $("dMyDay").textContent = inMyDay(t) ? "★ In Focus (click to remove)" : "★ Add to Focus";
-  $("dMyDay").parentElement.hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join Focus
+  $("dMyDay").hidden = t.done && !inMyDay(t); // a task completed on an earlier day can't join Focus
+  renderWaiting(t);
+  $("dMyDay").parentElement.hidden = $("dMyDay").hidden && $("dWait").hidden && !waitsOf(t).length;
   $("dDue").value = t.due || "";
   $("dRemindLine").hidden = t.done;
   $("dRemindAdd").hidden = !!t.remind;
@@ -1521,6 +1553,27 @@ function renderDetail() {
   $("dAgain").hidden = !of || t.done || of.done;
   $("fCard").hidden = $("fFor").hidden && $("fWrap").hidden && $("dFollow").hidden && $("dAgain").hidden;
   $("dCreated").textContent = "Created " + new Date(t.createdAt).toLocaleDateString();
+}
+
+// What the task is waiting on. While a line is being edited, the lines are left as is, like the steps.
+function renderWaiting(t) {
+  if ($("waitForm").dataset.task !== t.id || t.done) closeWaitForm(); // half-typed text never moves to another task
+  $("dWait").hidden = t.done || !$("waitForm").hidden;
+  if ($("dWaits").contains(document.activeElement) && document.activeElement.matches("textarea, input") && waitsFor === t.id) return;
+  waitsFor = t.id;
+  $("dWaits").replaceChildren(...waitsOf(t).map((w) => {
+    const date = el("input", { type: "date", value: w.check, ariaLabel: "Check again" });
+    date.onchange = () => { if (date.value) { w.check = date.value; save(); renderMain(); } };
+    date.onblur = () => { date.value = w.check; }; // a line always has a date
+    const del = el("button", { className: "del", textContent: "✕", title: "Remove" });
+    del.onclick = () => update(t, { waiting: waitsOf(t).filter((x) => x !== w) });
+    return el("li", {}, el("div", { className: "row" }, lineBox(w, "text", "Waiting on"), del),
+      el("label", {}, "Check again ", date));
+  }));
+}
+function closeWaitForm() {
+  $("waitForm").hidden = true;
+  $("waitForm").reset();
 }
 
 function render() {
@@ -1663,6 +1716,24 @@ $("dMyDay").onclick = () => {
   if (inMyDay(t)) update(t, { myDay: null, myDayOff: dueNow(t) ? today() : t.myDayOff ?? null }); // off for today
   else update(t, { myDay: today(), myDayOff: null });
 };
+// Waiting: a line on the task for what it's waiting on, and when to check again.
+$("dWait").onclick = () => {
+  $("waitForm").dataset.task = sel().id;
+  $("waitForm").hidden = false;
+  $("waitDate").value = inAWeek(today());
+  $("dWait").hidden = true;
+  $("waitText").focus();
+};
+$("waitForm").onsubmit = (e) => {
+  e.preventDefault();
+  const t = sel(), text = $("waitText").value.trim();
+  if (!text) { $("waitText").focus(); return; }
+  const line = { id: newId(), text, check: $("waitDate").value || inAWeek(today()) };
+  closeWaitForm();
+  update(t, { waiting: [...waitsOf(t), line] });
+};
+$("waitCancel").onclick = () => { closeWaitForm(); renderDetail(); };
+$("waitForm").onkeydown = (e) => { if (e.key === "Escape") $("waitCancel").click(); };
 // Follow up: a new task in the waiting task's list, due in a week. The waiting task itself stays open.
 function newFollowUp(w) {
   const f = {

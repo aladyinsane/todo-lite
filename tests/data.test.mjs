@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -280,4 +280,15 @@ test("blur: the message counts what is in Focus", () => {
 test("added note: says where new tasks went", () => {
   assert.equal(addedText(1, "Inbox"), "Added to Inbox, not Focus.");
   assert.equal(addedText(3, "Inbox"), "Added 3 tasks to Inbox, not Focus.");
+});
+
+test("waiting lines: a task without any has none; a hand-edited file can't break them", () => {
+  assert.deepEqual(waitsOf({}), []);
+  const read = (w) => readWaits(w, "2026-12-31", () => "new");
+  const good = { id: "a", text: "IT to fix the secret", check: "2027-01-07" };
+  assert.deepEqual(read([good]), [good]);
+  assert.deepEqual(read([{ text: "Sam" }, null, "x", { id: "b", check: "soon" }]), [
+    { id: "new", text: "Sam", check: "2026-12-31" }, { id: "b", text: "(not said)", check: "2026-12-31" },
+  ]);
+  assert.deepEqual(read("Sam"), []);
 });
