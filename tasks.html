@@ -134,7 +134,9 @@
   #dSteps li textarea { flex: 1; min-width: 0; border: 0; padding: 2px 0; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
   #dSteps li.done textarea { text-decoration: line-through; color: var(--muted); }
   #dWaits { list-style: none; margin: 0; padding: 0; }
-  #dWaits li { margin-top: 8px; padding-left: 10px; border-left: 2px solid var(--accent); }
+  #waitHead { margin-top: 12px; font-size: 12px; font-weight: 600; color: var(--accent); }
+  #dWait svg { vertical-align: -2px; }
+  #dWaits li { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--accent); }
   #dWaits .row { align-items: flex-start; }
   #dWaits textarea { flex: 1; min-width: 0; border: 0; padding: 2px 0; resize: none; overflow: hidden; field-sizing: content; overflow-wrap: anywhere; }
   #dWait, #waitForm { margin-top: 8px; }
@@ -223,14 +225,14 @@
     </div>
     <div class="card">
       <button class="wide" id="dMyDay"></button>
-      <ul id="dWaits"></ul>
-      <button class="wide" id="dWait">⏳ Waiting</button>
+      <button class="wide" id="dWait"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3v3l5 6 5-6V3M7 21v-3l5-6 5 6v3"/></svg> Waiting</button>
       <form id="waitForm" hidden>
-        <label for="waitText">Waiting on</label>
-        <input id="waitText" placeholder="Such as: IT to fix the secret" autocomplete="off">
+        <input id="waitText" placeholder="What are you waiting on?" aria-label="Waiting on" autocomplete="off">
         <label for="waitDate">Check again</label>
         <div class="row"><input type="date" id="waitDate"><button type="submit" class="primary">Add</button><button type="button" class="linkBtn" id="waitCancel">Cancel</button></div>
       </form>
+      <div id="waitHead">Waiting on</div>
+      <ul id="dWaits" aria-labelledby="waitHead"></ul>
     </div>
     <div class="card">
       <label for="dList">List</label>
@@ -1558,7 +1560,8 @@ function renderDetail() {
 // What the task is waiting on. While a line is being edited, the lines are left as is, like the steps.
 function renderWaiting(t) {
   if ($("waitForm").dataset.task !== t.id || t.done) closeWaitForm(); // half-typed text never moves to another task
-  $("dWait").hidden = t.done || !$("waitForm").hidden;
+  $("dWait").hidden = t.done;
+  $("waitHead").hidden = !waitsOf(t).length;
   if ($("dWaits").contains(document.activeElement) && document.activeElement.matches("textarea, input") && waitsFor === t.id) return;
   waitsFor = t.id;
   $("dWaits").replaceChildren(...waitsOf(t).map((w) => {
@@ -1718,10 +1721,10 @@ $("dMyDay").onclick = () => {
 };
 // Waiting: a line on the task for what it's waiting on, and when to check again.
 $("dWait").onclick = () => {
+  if (!$("waitForm").hidden) { $("waitText").focus(); return; } // already open: keep what's typed
   $("waitForm").dataset.task = sel().id;
   $("waitForm").hidden = false;
   $("waitDate").value = inAWeek(today());
-  $("dWait").hidden = true;
   $("waitText").focus();
 };
 $("waitForm").onsubmit = (e) => {
@@ -1732,7 +1735,7 @@ $("waitForm").onsubmit = (e) => {
   closeWaitForm();
   update(t, { waiting: [...waitsOf(t), line] });
 };
-$("waitCancel").onclick = () => { closeWaitForm(); renderDetail(); };
+$("waitCancel").onclick = closeWaitForm;
 $("waitForm").onkeydown = (e) => { if (e.key === "Escape") $("waitCancel").click(); };
 // Follow up: a new task in the waiting task's list, due in a week. The waiting task itself stays open.
 function newFollowUp(w) {
