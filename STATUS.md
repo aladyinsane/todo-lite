@@ -13,14 +13,16 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 - At work: Lauren is trying set times in v10, lists unchanged: plan the day each morning, log status midday and evening. Next: when Lauren is ready, they say how it went.
 - v12, Start focus (steps written 2026-12-30, OK'd by Lauren the same day; branch `v12`, worktree `C:\dev\todo-lite-wt\v12`). Why: after the morning review, looking at This Week, Later or Waiting On makes Lauren distrust what they chose for Focus.
   1. (Done 2026-12-30.) **Start focus** button in Focus. Produces: a switch that stays on through a reload and turns off by itself the next day, even if the page stayed open; clicking it again ends it early. Check: turn it on, reload, it's still on.
-  2. (Built 2026-12-30, waiting for Lauren's try.) Blur every page except Focus and Search while it's on. Produces: lists, Planned, tags and Untagged blur; names and counts in the sidebar stay readable; the page says "You chose N things for Focus" with **Back to Focus** and **Show anyway** (until you leave that page). Check: click Later, then Show anyway, then leave and come back: it's blurred again.
-  3. New asks stay out of Focus while it's on. Produces: a task typed in Focus goes only to the top list (Inbox) and a short note says so; today it also joins Focus. Check: type one; it's in Inbox and not in Focus.
+  2. (Done 2026-12-31; Lauren OK'd the look from a screenshot, box now gray. Still to try by clicking, before merging.) Blur every page except Focus and Search while it's on. Produces: lists, Planned, tags and Untagged blur; names and counts in the sidebar stay readable; the page says "You chose N things for Focus" with **Back to Focus** and **Show anyway** (until you leave that page). Check: click Later, then Show anyway, then leave and come back: it's blurred again.
+  3. (Built 2026-12-31, waiting for Lauren's OK.) New asks stay out of Focus while it's on. Produces: a task typed in Focus goes only to the top list (Inbox) and a short note says so; today it also joins Focus. Check: type one; it's in Inbox and not in Focus.
   4. Docs and version. Produces: README, "Start focus" as the last morning step in `docs/reviews.md`, and v12 in the sidebar. Check: the morning steps read right.
   5. A fresh qa-peer check, then a PR. Produces: a PR for Lauren to merge. Check: try it once from the branch before merging.
 
 ## Ready
 
 - Build Waiting as a line on the task (v13, after v12; write its steps first). A **Waiting** button right under the Focus button takes what it's waiting on and a "check again" date (default a week). The task stays in its list and in Focus, not dimmed, and can have several lines. On the date it shows in Focus with **Still waiting** (another week) or **Got it** (clears the line, notes it in Notes). A Waiting view shows all open lines. Replaces follow-up rows and the Waiting On list; open follow-ups become lines, with `tasks.json` backed up first. Example: "IT to fix expired secret" blocks one part of the survey work, not all of it.
+- Replace **Copy for Copilot** with a quick way to attach the whole `tasks.json` (Lauren, 2026-12-31: their scheduled GitHub Copilot and M365 Copilot prompts ask for the file). A page can't open File Explorer; proposed: **Copy file path**, to paste into the attach window. Update step 1 of the weekly review to match.
+- Add a check to the weekly review prompt: is each task a result, and which tasks belong together as steps of one (Lauren, 2026-12-31)? The scheduled prompts are at work, so Lauren pastes the text in.
 - Keep a half-typed step with its task: today the text stays in **+ Add step** when another task opens, so Enter would add it to the wrong task. Older than v11.
 
 ## Done
