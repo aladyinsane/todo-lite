@@ -272,6 +272,23 @@ test("a done task shows no lines but keeps them, so unticking brings them back",
   assert.equal(waitsOf({ ...t, done: false }).length, 1);
 });
 
+test("completing a task keeps its waiting lines; the next copy of a repeating task starts with none", () => {
+  const page = html.replace(/\r\n/g, "\n");
+  const src = page.match(/^function toggleDone\(t\) \{\n[\s\S]*?^\}/m)[0];
+  const data = { tasks: [] };
+  const toggleDone = new Function("data", "Recur", "today", "newId", "nextRemind", "save", "render", "waitsOf", "inMyDay", src + "\nreturn toggleDone;")(
+    data, { next: () => "2027-01-08" }, () => "2027-01-07", () => "new", () => ({}), () => {}, () => {}, waitsOf, () => true);
+  const lines = [{ id: "a", text: "IT", check: "2027-01-07" }];
+  const t = { id: "t", title: "T", done: false, steps: [], waiting: lines, recurrence: { freq: "daily", interval: 1 } };
+  toggleDone(t);
+  assert.equal(t.done, true);
+  assert.deepEqual(t.waiting, lines);
+  assert.equal(data.tasks.length, 1);
+  assert.deepEqual(waitsOf(data.tasks[0]), []);
+  toggleDone(t);
+  assert.deepEqual(waitsOf(t), lines);
+});
+
 test("Waiting page: every line of every open task, soonest first; a done task has none", () => {
   const w = (text, check) => ({ id: text, text, check });
   const tasks = [
