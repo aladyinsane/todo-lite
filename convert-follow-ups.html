@@ -47,7 +47,18 @@ function oldFollowUps(tasks) {
   });
 }
 // The tasks with those follow-ups turned into lines. Whatever else a follow-up held goes to its task: its steps and notes
-// go below the task's notes, being in Focus carries over, and so does its reminder if the task has none.
+// go below the task's notes, being in Focus carries over, and so does its
+// reminder if the task has none, or one already seen (not on a repeating task, whose next copy needs its own).
+// A reminder that can't move, and any repeat, is written in the notes, so it isn't lost without a word.
+function lostText(f, moves) {
+  const r = f.recurrence, every = r && Math.max(1, r.interval | 0);
+  const unit = r && { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[r.freq];
+  return [
+    f.remind && !moves && f.remind !== f.remindSeen && `Follow-up had a reminder: ${f.remind.replace("T", " ")}`,
+    r && `Follow-up repeated: every ${every > 1 ? `${every} ${unit}s` : unit}`,
+  ].filter(Boolean);
+}
+const remindMoves = (n, f) => !!f.remind && (!n.remind || (n.remind === n.remindSeen && f.remind !== f.remindSeen && !n.recurrence));
 function followUpsToLines(tasks, day, makeId) {
   const olds = oldFollowUps(tasks), gone = new Set(olds.map((o) => o.f));
   return tasks.filter((t) => !gone.has(t)).map((t) => olds.filter((o) => o.on === t).reduce((n, { f }) => ({
@@ -56,9 +67,9 @@ function followUpsToLines(tasks, day, makeId) {
       id: makeId(), text: f.title === followUpTitle(t.title) ? "Follow up" : f.title,
       check: /^\d{4}-\d\d-\d\d$/.test(f.due) ? f.due : day, // no date: check it today, so it isn't lost
     }],
-    notes: [n.notes, ...(f.steps || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title), f.notes].filter((x) => x && x.trim()).join("\n"),
+    notes: [n.notes, ...(f.steps || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title), f.notes, ...lostText(f, remindMoves(n, f))].filter((x) => x && x.trim()).join("\n"),
     myDay: [n.myDay, f.myDay].filter(Boolean).sort().at(-1) || null,
-    ...(!n.remind && f.remind && { remind: f.remind, remindSeen: f.remindSeen }),
+    ...(remindMoves(n, f) && { remind: f.remind, remindSeen: f.remindSeen }),
   }), t));
 }
 // The tasks in the text of tasks.json. Throws if anything isn't as expected, so nothing is changed.

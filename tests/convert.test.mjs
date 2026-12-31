@@ -48,6 +48,28 @@ test("old follow-ups: every open one on an open task becomes a line there; the r
   assert.equal(oldFollowUps(out).length, 0); // nothing left to convert
 });
 
+test("a follow-up's reminder replaces a seen one; one that can't move, and any repeat, goes in the notes", () => {
+  const f = (id, on, more) => ({ id, followUpOf: on, title: id, due: "2027-01-07", notes: "", ...more });
+  const old = "2026-12-20T09:00", next = "2027-01-07T09:00";
+  const [seen, two, repeats, unseen] = followUpsToLines([
+    { id: "seen", title: "", notes: "mine", remind: old, remindSeen: old }, { id: "two", title: "", notes: "" },
+    { id: "repeats", title: "", notes: "", remind: old, remindSeen: old, recurrence: { freq: "daily", interval: 1 } },
+    { id: "unseen", title: "", notes: "", remind: old },
+    f("a", "seen", { remind: next, recurrence: { freq: "weekly", interval: 1 } }),
+    f("b", "two", { remind: next }), f("c", "two", { remind: "2027-01-08T10:30", recurrence: { freq: "monthly", interval: 2 } }),
+    f("d", "repeats", { remind: next }), f("e", "unseen", { remind: next }), f("g", "seen", { remind: old, remindSeen: old }),
+  ], "2026-12-31", () => "n");
+  assert.equal(seen.remind, next);
+  assert.notEqual(seen.remindSeen, next); // it still goes off
+  assert.equal(seen.notes, "mine\nFollow-up repeated: every week"); // g's reminder was over, so it is not noted
+  assert.equal(two.remind, next);
+  assert.equal(two.notes, "Follow-up had a reminder: 2027-01-08 10:30\nFollow-up repeated: every 2 months");
+  assert.equal(repeats.remind, old);
+  assert.equal(repeats.notes, "Follow-up had a reminder: 2027-01-07 09:00");
+  assert.equal(unseen.remind, old);
+  assert.equal(unseen.notes, "Follow-up had a reminder: 2027-01-07 09:00");
+});
+
 test("a tasks.json that isn't as expected stops the conversion", () => {
   assert.equal(parseTasks('{"lists":[],"tasks":[{"id":"a","title":"A"}]}').tasks.length, 1);
   for (const bad of ["", "{", '{"tasks":[]}', '{"lists":[],"tasks":[null]}', '{"lists":[],"tasks":[{"id":"a"}]}']) assert.throws(() => parseTasks(bad));

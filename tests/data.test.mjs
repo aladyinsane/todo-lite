@@ -264,6 +264,14 @@ test("Got it: only that line goes, and a dated note goes above the notes", () =>
   assert.deepEqual(gotIt({ waiting: [a], notes: "" }, a, "2027-01-07"), { waiting: [], notes: "1/7: got it: IT" });
 });
 
+test("a done task shows no lines but keeps them, so unticking brings them back", () => {
+  const t = { done: true, waiting: [{ id: "a", text: "IT", check: "2027-01-07" }] };
+  assert.deepEqual(waitsOf(t), []);
+  assert.equal(nextWait(t), null);
+  assert.equal(waitDue(t, "2027-01-07"), true); // completed today, it still shows under Completed in Focus
+  assert.equal(waitsOf({ ...t, done: false }).length, 1);
+});
+
 test("Waiting page: every line of every open task, soonest first; a done task has none", () => {
   const w = (text, check) => ({ id: text, text, check });
   const tasks = [
