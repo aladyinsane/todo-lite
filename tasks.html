@@ -54,6 +54,7 @@
   #fileStatus.error { color: var(--danger); }
   #folderLink { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; overflow-wrap: anywhere; }
   #folderLink[hidden] { display: none; }
+  .error #folderLink { color: inherit; }
   #folderLink:hover { text-decoration: underline; }
   #pathNote { color: var(--text); }
   #version { padding: 0 20px 10px; font-size: 11px; color: var(--muted); opacity: .7; }
@@ -484,7 +485,8 @@ function hoursLine(tasks) {
   return `About ${total} h` + (missing ? ` · ${missing} not estimated` : "");
 }
 // The folder this page was opened from, as a Windows path, or null. A page can't ask where the chosen folder is,
-// so this is right only when tasks.html sits in it: null if the names differ, rather than a wrong path.
+// so this is right only when tasks.html sits in it. Null if the names differ. Two folders with the same name
+// can't be told apart, so then this is the page's folder; the link's tooltip shows the path.
 function folderPath(href, folderName) {
   const u = new URL(href);
   if (u.protocol !== "file:" || !folderName) return null;
@@ -1403,9 +1405,11 @@ function renderMain() {
   $("blurNote").hidden = !blurred;
   $("blurMsg").textContent = blurText(data.tasks.filter((t) => inMyDay(t) && !t.done).length);
 
-  if (justAdded?.view !== view) justAdded = null;
+  // Only the added tasks still open and out of Focus, and the lists they are in now: the file may have changed since.
+  const added = justAdded?.view === view ? data.tasks.filter((t) => justAdded.ids.includes(t.id) && !t.done && !inMyDay(t)) : [];
+  justAdded = added.length ? { view, ids: added.map((t) => t.id) } : null;
   $("addedNote").hidden = !justAdded;
-  $("addedMsg").textContent = justAdded ? addedText(justAdded.ids.length, data.lists[0].name) : "";
+  $("addedMsg").textContent = justAdded ? addedText(added.length, [...new Set(added.map((t) => listById(t.listId).name))].join(" and ")) : "";
 
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
@@ -1527,7 +1531,11 @@ function render() {
   checkReminders();
 }
 
-$("focusBtn").onclick = () => { setFocusOn(!focusOn()); renderMain(); };
+$("focusBtn").onclick = () => {
+  // Go by what the button says: just after midnight it can still say "on" though focus has ended.
+  setFocusOn(!$("focusBtn").classList.contains("on"));
+  renderMain();
+};
 $("addedFocus").onclick = () => {
   for (const id of justAdded.ids) { const t = taskById(id); if (t) t.myDay = today(); }
   justAdded = null;
