@@ -47,9 +47,6 @@
   #newList { padding: 8px 20px; }
   #newList input { width: 100%; border: 0; padding: 6px 0; color: var(--accent); }
   #newList input::placeholder { color: var(--accent); }
-  #fFor .linkBtn, #fList .linkBtn { color: var(--accent); text-align: left; padding: 2px 4px; }
-  #fList { list-style: none; margin: 4px 0 8px; padding: 0; }
-  #fList .done { text-decoration: line-through; }
   #fileStatus { margin-top: auto; padding: 10px 20px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); }
   #fileStatus.error { color: var(--danger); }
   #folderLink { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-align: left; overflow-wrap: anywhere; }
@@ -62,6 +59,9 @@
   /* Reminders that are due, above the list */
   #reminders { position: sticky; top: -28px; z-index: 1; max-height: 40vh; overflow-y: auto; margin-bottom: 18px; background: var(--accentBg); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 8px 6px 14px; }
   #reminders[hidden] { display: none; }
+  #convertNote { margin-bottom: 18px; padding: 10px 14px; background: var(--card); border: 1px solid var(--accent); border-radius: 6px; }
+  #convertNote[hidden] { display: none; }
+  #convertNote p { margin: 0 0 8px; overflow-wrap: anywhere; }
   #reminders .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   #reminders .when { flex: none !important; color: var(--muted); }
   #reminders .linkBtn { color: var(--accent); }
@@ -94,7 +94,6 @@
   .task { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; margin: 3px 0; background: var(--card); border-radius: 6px; cursor: pointer; }
   .task:hover { background: var(--hover); }
   .task.selected { background: var(--accentBg); }
-  .task.sub { margin-left: 30px; padding-top: 6px; padding-bottom: 6px; }
   .task.dropBefore { box-shadow: inset 0 2px 0 var(--accent); }
   .task.dropAfter { box-shadow: inset 0 -2px 0 var(--accent); }
   .check { flex: none; width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--muted); border-radius: 50%; background: transparent; padding: 0; color: var(--bg); font-size: 11px; line-height: 15px; }
@@ -200,6 +199,7 @@
 
   <main id="main">
     <div id="reminders" role="status" hidden></div>
+    <div id="convertNote" role="status" hidden><p id="convertMsg"></p><button class="primary" id="convertBtn"></button></div>
     <div id="viewHeader">
       <h1 id="viewTitle"></h1>
       <span id="viewSub"></span>
@@ -282,12 +282,6 @@
         <div class="fld" id="rPreview"></div>
         <div class="row"><button type="submit" class="primary">Save</button><button type="button" class="linkBtn" id="rCancel">Cancel</button></div>
       </form>
-    </div>
-    <div class="card" id="fCard">
-      <div id="fFor">For: <button class="linkBtn" id="fForBtn"></button></div>
-      <div id="fWrap"><label>Follow-ups</label><ul id="fList"></ul></div>
-      <button class="wide" id="dFollow">↪ Follow up</button>
-      <button class="wide" id="dAgain" title="Completes this follow-up and makes the next one, due in a week">✓ Done, again in a week</button>
     </div>
     <div class="card">
       <div class="row"><label for="dNotes" style="flex:1">Notes</label><button class="linkBtn" id="dLog" title="Adds a dated line at the top of Notes: where you stopped and what is next">+ Log</button></div>
@@ -499,9 +493,8 @@ function hoursOf(title) {
   return m ? (m[2][0].toLowerCase() === "m" ? Number(m[1]) / 60 : Number(m[1])) : null;
 }
 // "About 3.5 h" for the open tasks given, and how many have no estimate.
-// Follow-ups are quick nudges, so they don't count as "not estimated".
 function hoursLine(tasks) {
-  const hs = tasks.filter((t) => !t.followUpOf).map((t) => hoursOf(t.title));
+  const hs = tasks.map((t) => hoursOf(t.title));
   const known = hs.filter((h) => h != null);
   if (!known.length) return "";
   const total = Math.max(0.1, Math.round(known.reduce((a, b) => a + b, 0) * 10) / 10); // never "About 0 h"
@@ -526,7 +519,7 @@ function nextWorkday(day) {
   while (t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1);
   return dateKey(t);
 }
-// "Follow up: <title> #tags": the task's title and tags, without its hours.
+// "Follow up: <title> #tags": the title v11 gave a follow-up (the task's title and tags, without its hours).
 function followUpTitle(title) {
   // Removing one tag or estimate can expose another ("#a#b"), so repeat until nothing changes.
   let rest = title, prev;
@@ -540,29 +533,6 @@ function followUpTitle(title) {
 // A week from a "YYYY-MM-DD" date, moved to Monday if that falls on a weekend.
 const inAWeek = (day) => { const [y, m, d] = day.split("-").map(Number); return nextWorkday(dateKey(new Date(y, m - 1, d + 6))); };
 const dateKey = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
-// The earliest due date among a task's open follow-ups: "" if they have no date, null if there are none.
-function nextFollowUp(tasks, id) {
-  const open = tasks.filter((f) => f.followUpOf === id && !f.done);
-  if (!open.length) return null;
-  return open.map((f) => f.due).filter(Boolean).sort()[0] || "";
-}
-// Rows in list order, with each follow-up moved to just under its task when the task is among them and in
-// the same list. Returns [{ t, sub }], sub = shown under its task. A follow-up of a follow-up (only a hand
-// edit makes one) stays in its own place, so nothing is nested twice.
-function nestFollowUps(tasks) {
-  const byId = new Map(tasks.map((t) => [t.id, t]));
-  const parentOf = (t) => { const p = t.followUpOf && byId.get(t.followUpOf); return p && p !== t && p.listId === t.listId ? p : null; };
-  const isSub = (t) => { const p = parentOf(t); return !!p && !parentOf(p); };
-  const subs = new Map(); // task id -> its follow-ups shown under it, in list order
-  for (const t of tasks) if (isSub(t)) { const id = t.followUpOf; if (!subs.has(id)) subs.set(id, []); subs.get(id).push(t); }
-  return tasks.filter((t) => !isSub(t)).flatMap((t) => [{ t, sub: false }, ...(subs.get(t.id) || []).map((f) => ({ t: f, sub: true }))]);
-}
-// What a follow-up's row says: "↪ Follow up" under its task, "↪ <its task>" anywhere else (without the task's hours).
-function followUpShown(taskTitle, sub) {
-  return sub ? "↪ Follow up" : "↪ " + (taskTitle.replace(/\s*\(~[^)]*\)/g, "").trim() || "task");
-}
-// When a waiting task is completed or deleted, its open follow-ups no longer matter; done ones stay as a record.
-const withoutOpenFollowUps = (tasks, ids) => tasks.filter((t) => t.done || !ids.includes(t.followUpOf));
 // A task's waiting lines: [{ id, text, check }], check = the day to look again. Most tasks have none, so no field.
 const waitsOf = (t) => t.waiting || [];
 // The lines as read from the file. One with no usable date (e.g. after a hand edit) is checked today, so it isn't lost.
@@ -580,6 +550,30 @@ const gotIt = (t, line, day) => ({
   waiting: waitsOf(t).filter((w) => w !== line),
   notes: `${day.split("-").slice(1).map(Number).join("/")}: got it: ${line.text}` + (t.notes ? "\n" + t.notes : ""),
 });
+// Until v12 a nudge was a task of its own, linked by followUpOf. The open ones that can become a waiting line, each with
+// the task it goes on: [{ f, on }]. One whose task is gone or done (or in a hand-made loop) is left as an ordinary task.
+function oldFollowUps(tasks) {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  return tasks.filter((f) => f.followUpOf && !f.done).flatMap((f) => {
+    const seen = new Set([f]);
+    let on = byId.get(f.followUpOf);
+    // A follow-up of a follow-up goes on the task at the top, as the one between becomes a line too.
+    while (on && !on.done && !seen.has(on) && byId.has(on.followUpOf)) { seen.add(on); on = byId.get(on.followUpOf); }
+    return on && !on.done && !seen.has(on) ? [{ f, on }] : [];
+  });
+}
+// The tasks with those follow-ups turned into lines. Whatever else a follow-up held goes to its task: its steps and notes
+// go below the task's notes, being in Focus carries over, and so does its reminder if the task has none.
+function followUpsToLines(tasks, day, makeId) {
+  const olds = oldFollowUps(tasks), gone = new Set(olds.map((o) => o.f));
+  return tasks.filter((t) => !gone.has(t)).map((t) => olds.filter((o) => o.on === t).reduce((n, { f }) => ({
+    ...n,
+    waiting: [...waitsOf(n), ...readWaits([{ text: f.title === followUpTitle(t.title) ? "Follow up" : f.title, check: f.due }], day, makeId)],
+    notes: [n.notes, ...(f.steps || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title), f.notes].filter((x) => x && x.trim()).join("\n"),
+    myDay: [n.myDay, f.myDay].filter(Boolean).sort().at(-1) || null,
+    ...(!n.remind && f.remind && { remind: f.remind, remindSeen: f.remindSeen }),
+  }), t));
+}
 // Moves task `id` to just before (or after) task `targetId`. One order serves every view, so Focus and the lists stay in step.
 function moveTask(tasks, id, targetId, after) {
   const from = tasks.findIndex((t) => t.id === id);
@@ -944,6 +938,62 @@ async function pruneBackups(bdir) {
   }
 }
 
+// ---------- old follow-ups ----------
+// Before old follow-ups are converted, tasks.json is copied as it is on disk to backups\tasks-before-waiting.json, which
+// pruneBackups leaves alone. A different copy already there is kept (this one gets -2, -3...). Throws unless the copy reads back right.
+async function copyBeforeConvert() {
+  const read = async (h) => (await h.getFile()).text();
+  const text = await read(await dir.getFileHandle(FILE));
+  const bdir = await dir.getDirectoryHandle("backups", { create: true });
+  for (let n = 1; ; n++) {
+    const name = `tasks-before-waiting${n > 1 ? "-" + n : ""}.json`;
+    const fh = await bdir.getFileHandle(name, { create: true });
+    const have = await read(fh);
+    if (have && have !== text) continue;
+    if (!have) {
+      const w = await fh.createWritable();
+      await w.write(text);
+      await w.close();
+    }
+    if (!text || await read(fh) !== text) throw new Error("the copy does not match");
+    return name;
+  }
+}
+
+let convertBusy = false, convertMsg = "", converted = false; // convertMsg: what happened, until you click OK
+function renderConvert() {
+  const n = oldFollowUps(data.tasks).length, rest = data.tasks.filter((t) => t.followUpOf && !t.done).length - n;
+  $("convertNote").hidden = !n && !converted;
+  $("convertMsg").textContent = convertMsg || `Follow-ups are now Waiting lines on their task. You have ${n} open follow-up${n === 1 ? "" : "s"} to convert.` +
+    (rest ? ` ${rest} more ${rest === 1 ? "has" : "have"} no open task, so ${rest === 1 ? "it stays an ordinary task" : "they stay ordinary tasks"}.` : "") +
+    " Your tasks are copied to the backups folder first.";
+  $("convertBtn").textContent = converted ? "OK" : "Convert";
+  $("convertBtn").disabled = convertBusy;
+}
+$("convertBtn").onclick = async () => {
+  if (converted) { converted = false; convertMsg = ""; renderConvert(); return; }
+  if (convertBusy || readOnly) return;
+  convertBusy = true; renderConvert();
+  try {
+    // Save any last edit first, so the copy has it.
+    if (dirty) { clearTimeout(saveTimer); saveTimer = null; queueWrite(); }
+    await writeChain;
+    if (dirty || readOnly) throw new Error("your last change is not saved yet");
+    const name = await copyBeforeConvert();
+    if (readOnly) throw new Error("the page is waiting for your choice");
+    const olds = oldFollowUps(data.tasks), n = olds.length;
+    selectedId = olds.find((o) => o.f.id === selectedId)?.on.id || selectedId;
+    data.tasks = followUpsToLines(data.tasks, today(), newId);
+    converted = true;
+    convertMsg = `Converted ${n} follow-up${n === 1 ? "" : "s"}. They are on the Waiting page. Your tasks from before are in backups\\${name}.`;
+    save();
+  } catch (e) {
+    convertMsg = `Nothing was converted: the copy could not be made (${e.message}). Click Convert to try again.`;
+  }
+  convertBusy = false;
+  render();
+};
+
 // The status line at the bottom of the sidebar. A message screen sets it too (see gate), so it is current
 // while the screen is up and the moment the screen goes.
 function setStatus(msg, isError = false) {
@@ -1227,10 +1277,6 @@ function toggleDone(t) {
     if (inMyDay(t)) t.myDay = today();
     t.waiting = undefined;
   }
-  if (t.done) {
-    data.tasks = withoutOpenFollowUps(data.tasks, [t.id]);
-    if (selectedId && !taskById(selectedId)) selectedId = null;
-  }
   // Completing a repeating task creates the next one (once: unticking and reticking does not make another).
   if (t.done && t.recurrence && !t.nextId) {
     const r = t.recurrence;
@@ -1254,11 +1300,6 @@ function update(t, changes) {
   Object.assign(t, changes);
   save(); render();
 }
-// Move a task to another list. Its open follow-ups in its old list go with it, so they stay under it.
-function moveToList(t, listId) {
-  for (const f of data.tasks) if (f.followUpOf === t.id && !f.done && f.listId === t.listId) f.listId = listId;
-  update(t, { listId });
-}
 
 // ---------- render ----------
 function navItem(label, count, active, onclick) {
@@ -1268,7 +1309,6 @@ function navItem(label, count, active, onclick) {
 
 let dragListId = null;     // the list being dragged in the sidebar
 let dragTaskId = null;     // the task being dragged onto a list in the sidebar
-let dragSub = false;       // it is a follow-up shown under its task, so it cannot be dropped among the rows
 const clearDropMarks = () => document.querySelectorAll(".dropBefore,.dropAfter,.dropInto").forEach((x) => x.classList.remove("dropBefore", "dropAfter", "dropInto"));
 // Moves list `id` to just before (or after) list `targetId`, and saves the new order.
 function moveList(id, targetId, after) {
@@ -1325,7 +1365,7 @@ function renderNav() {
       if (dragTaskId) {
         const t = taskById(dragTaskId);
         dragTaskId = null; clearDropMarks();
-        if (t && t.listId !== l.id && !readOnly) moveToList(t, l.id);
+        if (t && t.listId !== l.id && !readOnly) update(t, { listId: l.id });
         return;
       }
       const after = b.classList.contains("dropAfter");
@@ -1369,9 +1409,7 @@ function titleNode(title) {
 }
 
 const BELL = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Reminder"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8"/><path d="M10 21h4"/></svg>';
-// sub: a follow-up shown under its task. hasSubs: this task's follow-ups are shown under it, so its row
-// does not repeat their date.
-function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = false } = {}) {
+function taskRow(t, { showList = view.type !== "list" } = {}) {
   const check = el("button", { className: "check" + (t.done ? " on" : ""), textContent: t.done ? "✓" : "", title: t.done ? "Mark not done" : "Complete" });
   check.onclick = (e) => { e.stopPropagation(); toggleDone(t); };
   const meta = el("div", { className: "meta" });
@@ -1387,29 +1425,23 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
   const w = t.done ? null : nextWait(t), more = waitsOf(t).length - 1;
   if (w) meta.append(el("span", { className: w.check < today() ? "overdue" : "", title: "Waiting on" }, $("dWait").querySelector("svg").cloneNode(true),
     `${w.text}, check ${w.check === today() ? "today" : fmtDate(w.check)}${more ? ` (+${more} more)` : ""}`));
-  const nf = t.done || hasSubs ? null : nextFollowUp(data.tasks, t.id);
-  if (nf != null) meta.append(el("span", { className: nf && nf < today() ? "overdue" : "", textContent: "↪ Follow up " + (nf ? fmtDate(nf) : "(no date)") }));
   if (t.recurrence && !t.done) meta.append(el("span", { textContent: "↻ " + Recur.describe(t.recurrence), title: "Repeats" }));
   if (t.notes.trim()) meta.append(el("span", { textContent: "\u{1F5D2} Note" }));
-  // A follow-up reads as its task's name (it is saved as "Follow up: <task>", which search and Copilot see).
-  const of = t.followUpOf && taskById(t.followUpOf);
-  const li = el("li", { className: "task" + (t.done ? " done" : "") + (sub ? " sub" : "") + (t.id === selectedId ? " selected" : "") },
-    check, el("div", { className: "body" }, el("div", { className: "title" }, titleNode(of ? followUpShown(of.title, sub) : t.title)), meta));
-  if (of) li.title = "Follow-up for: " + of.title;
+  const li = el("li", { className: "task" + (t.done ? " done" : "") + (t.id === selectedId ? " selected" : "") },
+    check, el("div", { className: "body" }, el("div", { className: "title" }, titleNode(t.title)), meta));
   // render() rebuilds the rows, so put focus back on this one; then Alt+Up / Alt+Down work right after a click.
   li.onclick = () => { selectedId = t.id; render(); if (li.tabIndex === 0) document.querySelector(`#openTasks li[data-id="${t.id}"]`)?.focus(); };
   li.dataset.id = t.id;
   // Drag a task onto a list in the sidebar to move it there.
   li.draggable = true;
-  li.ondragstart = (e) => { dragTaskId = t.id; dragSub = sub; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.title); };
-  li.ondragend = () => { dragTaskId = null; dragSub = false; clearDropMarks(); };
+  li.ondragstart = (e) => { dragTaskId = t.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.title); };
+  li.ondragend = () => { dragTaskId = null; clearDropMarks(); };
   // In a list or Focus, drag an open task up or down to reorder; Alt+Up / Alt+Down does the same.
-  // A follow-up shown under its task stays there: it moves with its task.
-  if (!t.done && !sub && (view.type === "list" || view.type === "myday")) {
+  if (!t.done && (view.type === "list" || view.type === "myday")) {
     li.tabIndex = 0;
     li.ondragover = (e) => {
       const d = dragTaskId && taskById(dragTaskId);
-      if (!d || d.id === t.id || d.done || dragSub) return;
+      if (!d || d.id === t.id || d.done) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = "move";
       const after = e.clientY - li.getBoundingClientRect().top > li.offsetHeight / 2;
@@ -1426,9 +1458,7 @@ function taskRow(t, { showList = view.type !== "list", sub = false, hasSubs = fa
     li.onkeydown = (e) => {
       if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
       e.preventDefault();
-      // The rows as shown, without follow-ups shown under their task (they move with it).
-      let open = tasksInView().filter((x) => !x.done);
-      if (view.type === "list") open = nestFollowUps(open).filter((r) => !r.sub).map((r) => r.t);
+      const open = tasksInView().filter((x) => !x.done);
       const i = open.findIndex((x) => x.id === t.id), j = i + (e.key === "ArrowUp" ? -1 : 1);
       if (i < 0 || j < 0 || j >= open.length) return;
       reorderTask(t.id, open[j].id, e.key === "ArrowDown");
@@ -1449,6 +1479,7 @@ function waitRow({ t, w }) {
 }
 
 function renderMain() {
+  renderConvert();
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
   $("viewTitle").textContent = view.type === "myday" ? "Focus" : view.type === "planned" ? "Planned" : view.type === "waiting" ? "Waiting" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
@@ -1478,17 +1509,11 @@ function renderMain() {
   const sub = [view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "", view.type === "waiting" ? "" : hoursLine(open)];
   $("viewSub").textContent = sub.filter(Boolean).join(" · ");
   const done = tasks.filter((t) => t.done).sort((a, b) => (b.completedAt || "").localeCompare(a.completedAt || ""));
-  // Tasks of one list, each with its follow-ups under it.
-  const nestedRows = (ts) => {
-    const rows = nestFollowUps(ts);
-    const withSubs = new Set(rows.filter((r) => r.sub).map((r) => r.t.followUpOf));
-    return rows.map((r) => taskRow(r.t, { showList: false, sub: r.sub, hasSubs: withSubs.has(r.t.id) }));
-  };
   if (view.type === "tag" || view.type === "untagged" || view.type === "search") {
     // Group open tasks under a header for each list, in sidebar order.
     $("openTasks").replaceChildren(...data.lists.flatMap((l) => {
       const inList = open.filter((t) => t.listId === l.id);
-      return inList.length ? [el("li", { className: "groupHead", textContent: l.name }), ...nestedRows(inList)] : [];
+      return inList.length ? [el("li", { className: "groupHead", textContent: l.name }), ...inList.map((t) => taskRow(t, { showList: false }))] : [];
     }));
   } else if (view.type === "planned") {
     const day = today();
@@ -1498,8 +1523,6 @@ function renderMain() {
     }));
   } else if (view.type === "waiting") {
     $("openTasks").replaceChildren(...waitRows(open).map(waitRow));
-  } else if (isList) {
-    $("openTasks").replaceChildren(...nestedRows(open));
   } else {
     $("openTasks").replaceChildren(...open.map((t) => taskRow(t)));
   }
@@ -1579,20 +1602,6 @@ function renderDetail() {
   if ($("rForm").dataset.task !== t.id) $("rForm").hidden = true;
   $("dList").replaceChildren(...data.lists.map((l) => el("option", { value: l.id, textContent: l.name, selected: l.id === t.listId })));
   if (document.activeElement !== $("dNotes")) $("dNotes").value = t.notes;
-  // Follow-ups: a follow-up links back to its task; a task lists its follow-ups.
-  const of = t.followUpOf && taskById(t.followUpOf);
-  const fups = data.tasks.filter((f) => f.followUpOf === t.id);
-  $("fFor").hidden = !of;
-  if (of) { $("fForBtn").textContent = of.title; $("fForBtn").onclick = () => { selectedId = of.id; render(); }; }
-  $("fWrap").hidden = !fups.length;
-  $("fList").replaceChildren(...fups.map((f) => {
-    const b = el("button", { className: "linkBtn" + (f.done ? " done" : ""), textContent: (f.done ? "✓ " : "") + f.title + (f.due && !f.done ? " · due " + fmtDate(f.due) : "") });
-    b.onclick = () => { selectedId = f.id; render(); };
-    return el("li", {}, b);
-  }));
-  $("dFollow").hidden = !!of || t.done;
-  $("dAgain").hidden = !of || t.done || of.done;
-  $("fCard").hidden = $("fFor").hidden && $("fWrap").hidden && $("dFollow").hidden && $("dAgain").hidden;
   $("dCreated").textContent = "Created " + new Date(t.createdAt).toLocaleDateString();
 }
 
@@ -1727,11 +1736,9 @@ $("renameList").onclick = () => {
 $("deleteList").onclick = () => {
   if (data.lists.length === 1) { alert("You need at least one list."); return; }
   const l = listById(view.id);
-  const ids = data.tasks.filter((t) => t.listId === l.id).map((t) => t.id);
-  const kept = withoutOpenFollowUps(data.tasks.filter((t) => t.listId !== l.id), ids);
-  const f = data.tasks.length - ids.length - kept.length; // open follow-ups in other lists
-  if (!confirm(`Delete "${l.name}"` + (ids.length ? ` and its ${ids.length} task(s)` : "") + (f ? `, plus ${f} open follow-up(s) in other lists` : "") + "? This cannot be undone.")) return;
-  data.tasks = kept;
+  const n = data.tasks.filter((t) => t.listId === l.id).length;
+  if (!confirm(`Delete "${l.name}"` + (n ? ` and its ${n} task(s)` : "") + "? This cannot be undone.")) return;
+  data.tasks = data.tasks.filter((t) => t.listId !== l.id);
   data.lists = data.lists.filter((x) => x !== l);
   save();
   go({ type: "myday" });
@@ -1792,30 +1799,9 @@ $("waitForm").onsubmit = (e) => {
 };
 $("waitCancel").onclick = closeWaitForm;
 $("waitForm").onkeydown = (e) => { if (e.key === "Escape") $("waitCancel").click(); };
-// Follow up: a new task in the waiting task's list, due in a week. The waiting task itself stays open.
-function newFollowUp(w) {
-  const f = {
-    id: newId(), title: followUpTitle(w.title), listId: w.listId, steps: [], notes: "",
-    due: inAWeek(today()), myDay: null, done: false, createdAt: new Date().toISOString(), completedAt: null,
-    followUpOf: w.id,
-  };
-  data.tasks.push(f);
-  return f;
-}
-$("dFollow").onclick = () => {
-  selectedId = newFollowUp(sel()).id;
-  save(); render();
-};
-// On a follow-up: this nudge is done, the next one is due in a week. The waiting task stays open.
-$("dAgain").onclick = () => {
-  const f = sel(), w = f && taskById(f.followUpOf);
-  if (!w || w.done || f.done) return;
-  selectedId = newFollowUp(w).id;
-  toggleDone(f); // saves and redraws
-};
 $("dDue").onchange = () => update(sel(), { due: $("dDue").value || null, myDayOff: null }); // a new due date undoes "off for today"
 $("dDueClear").onclick = () => update(sel(), { due: null, myDayOff: null });
-$("dList").onchange = () => moveToList(sel(), $("dList").value);
+$("dList").onchange = () => update(sel(), { listId: $("dList").value });
 $("dLog").onclick = () => {
   const r = addLogLine(sel().notes, today());
   if (r.notes !== sel().notes) { sel().notes = r.notes; save(); renderMain(); }
@@ -1827,9 +1813,8 @@ $("dLog").onclick = () => {
 $("dNotes").oninput = () => { sel().notes = $("dNotes").value; save(); renderMain(); };
 $("dDelete").onclick = () => {
   const t = sel();
-  const f = data.tasks.filter((x) => x.followUpOf === t.id && !x.done).length;
-  if (!confirm(`Delete "${t.title}"` + (f ? ` and its ${f} open follow-up(s)?` : "?") + " This cannot be undone.")) return;
-  data.tasks = withoutOpenFollowUps(data.tasks.filter((x) => x !== t), [t.id]);
+  if (!confirm(`Delete "${t.title}"? This cannot be undone.`)) return;
+  data.tasks = data.tasks.filter((x) => x !== t);
   selectedId = null;
   save(); render();
 };
