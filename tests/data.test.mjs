@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, inAWeek, moveTask, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt, waitRows } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, inAWeek, moveTask, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt, waitRows };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -110,63 +110,27 @@ test("hours: the total line counts tasks with no estimate", () => {
   assert.equal(hoursLine([{ title: "B" }]), "");
   assert.equal(hoursLine([]), "");
   assert.equal(hoursLine([{ title: "A (~1m)" }]), "About 0.1 h");
-  assert.equal(hoursLine([{ title: "A (~2h)" }, { title: "Follow up: A", followUpOf: "a" }]), "About 2 h"); // follow-ups are not "not estimated"
 });
 
-test("copy for Copilot: prompt, then open tasks by list with steps, due date and a short note", () => {
-  const lists = [{ id: "l1", name: "Inbox" }, { id: "l2", name: "Later" }, { id: "l3", name: "This Week" }];
-  const tasks = [
-    { listId: "l3", title: "Draft dashboard (~3h)", due: "2026-12-19", done: false, notes: "Sam wants\n5 measures",
-      steps: [{ title: "List measures", done: true }, { title: "Sketch", done: false }] },
-    { listId: "l1", title: "Email Dana", due: null, done: false, notes: "x".repeat(250), steps: [] },
-    { listId: "l1", title: "Old one", due: null, done: true, notes: "", steps: [] },
-  ];
-  const text = copilotText(lists, tasks, "2026-12-18");
-  assert.ok(text.startsWith("Below is my to-do list"));
-  const after = text.slice(text.indexOf("My tasks on 2026-12-18:"));
-  assert.equal(after, [
-    "My tasks on 2026-12-18:", "", "## Inbox", "- Email Dana", "  Note: " + "x".repeat(200) + "...",
-    "", "## This Week", "- Draft dashboard (~3h) [due 2026-12-19]", "  - [x] List measures", "  - [ ] Sketch", "  Note: Sam wants 5 measures",
-  ].join("\n"));
+test("folder path: from the page's own address, only if it is in the tasks folder", () => {
+  assert.equal(folderPath("file:///C:/Users/me/My%20Tasks/tasks.html", "My Tasks"), "C:\\Users\\me\\My Tasks");
+  assert.equal(folderPath("file:///C:/Users/me/tasks/tasks.html?test#x", "Tasks"), "C:\\Users\\me\\tasks");
+  assert.equal(folderPath("file://server/share/Tasks/tasks.html", "Tasks"), "\\\\server\\share\\Tasks");
+  assert.equal(folderPath("file:///C:/Users/me/Downloads/tasks.html", "Tasks"), null); // page is somewhere else
+  assert.equal(folderPath("http://127.0.0.1/Tasks/tasks.html", "Tasks"), null);
 });
 
-test("follow-ups: due the next workday, titled with the task's tags but not its hours", () => {
+test("the next workday skips the weekend", () => {
   assert.equal(nextWorkday("2026-12-17"), "2026-12-18"); // Thu to Fri
   assert.equal(nextWorkday("2026-12-18"), "2026-12-21"); // Fri to Mon
   assert.equal(nextWorkday("2026-12-19"), "2026-12-21"); // Sat to Mon
   assert.equal(nextWorkday("2026-12-31"), "2027-01-01");
-  assert.equal(followUpTitle("Get the data from Sam (~3h) #q1"), "Follow up: Get the data from Sam #q1");
-  assert.equal(followUpTitle("Re: issue #12."), "Follow up: Re: issue. #12");
-  assert.equal(followUpTitle("about #q1, budget"), "Follow up: about, budget #q1");
-  assert.equal(followUpTitle("#q1"), "Follow up: task #q1");
-  assert.equal(followUpTitle("(~2h) #q1"), "Follow up: task #q1");
-  assert.equal(followUpTitle("(~2h)"), "Follow up: task");
-  assert.equal(followUpTitle("Ask #a Sam #b #a"), "Follow up: Ask Sam #a #b");
-  assert.equal(followUpTitle("#a#b"), "Follow up: task #a"); // "#b" was not a tag
-  assert.equal(followUpTitle("Ask #q1 #Q1"), "Follow up: Ask #q1");
-  assert.equal(followUpTitle("((~2h)~1h)"), "Follow up: task");
 });
 
-test("follow-ups: completing or deleting a task drops its open follow-ups, keeps done ones", () => {
-  const tasks = [
-    { id: "w", done: false }, { id: "f1", followUpOf: "w", done: false }, { id: "f2", followUpOf: "w", done: true },
-    { id: "g", followUpOf: "other", done: false }, { id: "x", done: false },
-  ];
-  assert.deepEqual(withoutOpenFollowUps(tasks, ["w"]).map((t) => t.id), ["w", "f2", "g", "x"]);
-  assert.deepEqual(withoutOpenFollowUps(tasks, []).map((t) => t.id), ["w", "f1", "f2", "g", "x"]);
-});
-
-test("follow-ups: due in a week (Monday if that's a weekend); the task shows the next one", () => {
+test("a week from a day, or the Monday after if that's a weekend", () => {
   assert.equal(inAWeek("2026-12-18"), "2026-12-25"); // Fri to Fri
   assert.equal(inAWeek("2026-12-19"), "2026-12-28"); // Sat to Mon
   assert.equal(inAWeek("2026-12-28"), "2027-01-04");
-  const tasks = [
-    { id: "f1", followUpOf: "w", done: false, due: "2026-12-30" }, { id: "f2", followUpOf: "w", done: false, due: "2026-12-24" },
-    { id: "f3", followUpOf: "w", done: true, due: "2026-12-20" }, { id: "f4", followUpOf: "v", done: false, due: null },
-  ];
-  assert.equal(nextFollowUp(tasks, "w"), "2026-12-24");
-  assert.equal(nextFollowUp(tasks, "v"), "");
-  assert.equal(nextFollowUp(tasks, "x"), null);
 });
 
 test("moveTask puts a task before or after another and keeps the rest in order", () => {
@@ -180,25 +144,6 @@ test("moveTask puts a task before or after another and keeps the rest in order",
   assert.equal(ids(moveTask(ts, "x", "a", true)), "abcd");
   assert.equal(ids(moveTask(ts, "a", "x", true)), "abcd");
   assert.equal(ids(ts), "abcd"); // not changed in place
-});
-
-test("follow-ups sit under their task when it is shown and in the same list", () => {
-  const rows = (ts) => nestFollowUps(ts).map((r) => (r.sub ? ">" : "") + r.t.id).join(" ");
-  const w = { id: "w", listId: "L" }, v = { id: "v", listId: "L" };
-  const f1 = { id: "f1", followUpOf: "w", listId: "L" }, f2 = { id: "f2", followUpOf: "w", listId: "L" };
-  assert.equal(rows([f1, v, w, f2]), "v w >f1 >f2"); // under w, in their own order
-  assert.equal(rows([f1, v]), "f1 v"); // its task is not shown here
-  assert.equal(rows([w, { ...f1, listId: "M" }]), "w f1"); // moved to another list
-  const a = { id: "a", followUpOf: "b", listId: "L" }, b = { id: "b", followUpOf: "a", listId: "L" };
-  assert.equal(rows([a, b]), "a b"); // a hand-made loop is left as is
-  assert.equal(rows([w, f1, { id: "g", followUpOf: "f1", listId: "L" }]), "w >f1 g"); // never nested twice
-  assert.equal(rows([]), "");
-});
-
-test("follow-ups read as their task's name, without its hours", () => {
-  assert.equal(followUpShown("Get Q1 numbers from Sam (~3h) #budget", false), "↪ Get Q1 numbers from Sam #budget");
-  assert.equal(followUpShown("Get Q1 numbers from Sam", true), "↪ Follow up");
-  assert.equal(followUpShown("(~2h)", false), "↪ task");
 });
 
 test("Log: a dated line goes above the notes, the cursor after 'stopped at', and a blank one is reused", () => {
@@ -264,4 +209,91 @@ test("Reminders: the next copy keeps the time and the days from its due date", (
   // Ticking off Monday's on Wednesday makes Tuesday's: already past, so it stays quiet.
   assert.equal(nextRemind("2027-01-04T12:00", "2027-01-04", "2027-01-05", "2027-01-06").remindSeen, "2027-01-05T12:00");
   assert.deepEqual(nextRemind(null, "2027-01-05", "2027-01-06", "2027-01-05"), { remind: null, remindSeen: null });
+});
+
+test("blur: only while focus is on, and never Focus or Search", () => {
+  const list = { type: "list", id: "a" };
+  assert.equal(isBlurred(false, list, null), false);
+  assert.equal(isBlurred(true, { type: "myday" }, null), false);
+  assert.equal(isBlurred(true, { type: "search", q: "x" }, null), false);
+  for (const v of [list, { type: "planned" }, { type: "waiting" }, { type: "tag", tag: "x" }, { type: "untagged" }]) assert.equal(isBlurred(true, v, null), true);
+});
+
+test("blur: Show anyway covers that visit only; opening the list again blurs it again", () => {
+  const visit = { type: "list", id: "a" };
+  assert.equal(isBlurred(true, visit, visit), false);
+  assert.equal(isBlurred(true, { type: "list", id: "a" }, visit), true);
+});
+
+test("blur: the message counts what is in Focus", () => {
+  assert.equal(blurText(4), "You chose 4 things for Focus.");
+  assert.equal(blurText(1), "You chose 1 thing for Focus.");
+  assert.equal(blurText(0), "Nothing is left in Focus.");
+});
+
+test("added note: says where new tasks went", () => {
+  assert.equal(addedText(1, "Inbox"), "Added to Inbox, not Focus.");
+  assert.equal(addedText(3, "Inbox"), "Added 3 tasks to Inbox, not Focus.");
+});
+
+test("waiting lines: a task without any has none; a hand-edited file can't break them", () => {
+  assert.deepEqual(waitsOf({}), []);
+  const read = (w) => readWaits(w, "2026-12-31", () => "new");
+  const good = { id: "a", text: "IT to fix the secret", check: "2027-01-07" };
+  assert.deepEqual(read([good]), [good]);
+  assert.deepEqual(read([{ text: "Sam" }, null, "x", { id: "b", check: "soon" }]), [
+    { id: "new", text: "Sam", check: "2026-12-31" }, { id: "b", text: "(not said)", check: "2026-12-31" },
+  ]);
+  assert.deepEqual(read("Sam"), []);
+});
+
+test("waiting lines: the soonest shows on the row; a line is due from its day on", () => {
+  const a = { id: "a", text: "IT", check: "2027-01-12" }, b = { id: "b", text: "Sam", check: "2027-01-07" };
+  assert.equal(nextWait({ waiting: [a, b] }), b);
+  assert.equal(nextWait({}), null);
+  const t = { waiting: [a, b] };
+  assert.equal(waitDue(t, "2027-01-06"), false);
+  assert.equal(waitDue(t, "2027-01-07"), true);
+  assert.equal(waitDue(t, "2027-01-08"), true);
+  assert.equal(waitDue({}, "2027-01-08"), false);
+});
+
+test("Got it: only that line goes, and a dated note goes above the notes", () => {
+  const a = { id: "a", text: "IT", check: "2027-01-12" }, b = { id: "b", text: "Sam", check: "2027-01-07" };
+  assert.deepEqual(gotIt({ waiting: [a, b], notes: "Old" }, b, "2027-01-07"), { waiting: [a], notes: "1/7: got it: Sam\nOld" });
+  assert.deepEqual(gotIt({ waiting: [a], notes: "" }, a, "2027-01-07"), { waiting: [], notes: "1/7: got it: IT" });
+});
+
+test("a done task shows no lines but keeps them, so unticking brings them back", () => {
+  const t = { done: true, waiting: [{ id: "a", text: "IT", check: "2027-01-07" }] };
+  assert.deepEqual(waitsOf(t), []);
+  assert.equal(nextWait(t), null);
+  assert.equal(waitDue(t, "2027-01-07"), true); // completed today, it still shows under Completed in Focus
+  assert.equal(waitsOf({ ...t, done: false }).length, 1);
+});
+
+test("completing a task keeps its waiting lines; the next copy of a repeating task starts with none", () => {
+  const page = html.replace(/\r\n/g, "\n");
+  const src = page.match(/^function toggleDone\(t\) \{\n[\s\S]*?^\}/m)[0];
+  const data = { tasks: [] };
+  const toggleDone = new Function("data", "Recur", "today", "newId", "nextRemind", "save", "render", "waitsOf", "inMyDay", src + "\nreturn toggleDone;")(
+    data, { next: () => "2027-01-08" }, () => "2027-01-07", () => "new", () => ({}), () => {}, () => {}, waitsOf, () => true);
+  const lines = [{ id: "a", text: "IT", check: "2027-01-07" }];
+  const t = { id: "t", title: "T", done: false, steps: [], waiting: lines, recurrence: { freq: "daily", interval: 1 } };
+  toggleDone(t);
+  assert.equal(t.done, true);
+  assert.deepEqual(t.waiting, lines);
+  assert.equal(data.tasks.length, 1);
+  assert.deepEqual(waitsOf(data.tasks[0]), []);
+  toggleDone(t);
+  assert.deepEqual(waitsOf(t), lines);
+});
+
+test("Waiting page: every line of every open task, soonest first; a done task has none", () => {
+  const w = (text, check) => ({ id: text, text, check });
+  const tasks = [
+    { title: "A", waiting: [w("late", "2027-01-12"), w("soon", "2027-01-05")] }, { title: "B" },
+    { title: "C", waiting: [w("mid", "2027-01-07")] }, { title: "D", done: true, waiting: [w("no", "2027-01-01")] },
+  ];
+  assert.deepEqual(waitRows(tasks).map((r) => [r.w.text, r.t.title]), [["soon", "A"], ["mid", "C"], ["late", "A"]]);
 });
