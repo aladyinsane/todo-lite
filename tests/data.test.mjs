@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, inAWeek, moveTask, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt, waitRows, oldFollowUps, followUpsToLines } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, followUpTitle, inAWeek, moveTask, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt, waitRows, oldFollowUps, followUpsToLines };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, inAWeek, moveTask, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt, waitRows } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, folderPath, nextWorkday, inAWeek, moveTask, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText, addedText, waitsOf, readWaits, nextWait, waitDue, gotIt, waitRows };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -120,21 +120,11 @@ test("folder path: from the page's own address, only if it is in the tasks folde
   assert.equal(folderPath("http://127.0.0.1/Tasks/tasks.html", "Tasks"), null);
 });
 
-test("follow-ups: due the next workday, titled with the task's tags but not its hours", () => {
+test("the next workday skips the weekend", () => {
   assert.equal(nextWorkday("2026-12-17"), "2026-12-18"); // Thu to Fri
   assert.equal(nextWorkday("2026-12-18"), "2026-12-21"); // Fri to Mon
   assert.equal(nextWorkday("2026-12-19"), "2026-12-21"); // Sat to Mon
   assert.equal(nextWorkday("2026-12-31"), "2027-01-01");
-  assert.equal(followUpTitle("Get the data from Sam (~3h) #q1"), "Follow up: Get the data from Sam #q1");
-  assert.equal(followUpTitle("Re: issue #12."), "Follow up: Re: issue. #12");
-  assert.equal(followUpTitle("about #q1, budget"), "Follow up: about, budget #q1");
-  assert.equal(followUpTitle("#q1"), "Follow up: task #q1");
-  assert.equal(followUpTitle("(~2h) #q1"), "Follow up: task #q1");
-  assert.equal(followUpTitle("(~2h)"), "Follow up: task");
-  assert.equal(followUpTitle("Ask #a Sam #b #a"), "Follow up: Ask Sam #a #b");
-  assert.equal(followUpTitle("#a#b"), "Follow up: task #a"); // "#b" was not a tag
-  assert.equal(followUpTitle("Ask #q1 #Q1"), "Follow up: Ask #q1");
-  assert.equal(followUpTitle("((~2h)~1h)"), "Follow up: task");
 });
 
 test("a week from a day, or the Monday after if that's a weekend", () => {
@@ -281,31 +271,4 @@ test("Waiting page: every line of every open task, soonest first; a done task ha
     { title: "C", waiting: [w("mid", "2027-01-07")] }, { title: "D", done: true, waiting: [w("no", "2027-01-01")] },
   ];
   assert.deepEqual(waitRows(tasks).map((r) => [r.w.text, r.t.title]), [["soon", "A"], ["mid", "C"], ["late", "A"]]);
-});
-
-test("old follow-ups: every open one on an open task becomes a line there; the rest stay as they are", () => {
-  let k = 0;
-  const f = (id, followUpOf, more = {}) => ({ id, followUpOf, title: "Follow up: " + id, due: "2027-01-05", done: false, steps: [], notes: "", ...more });
-  const tasks = [
-    { id: "a", title: "Get data (~3h) #q1", notes: "mine", steps: [], myDay: null, waiting: [{ id: "w", text: "Sam", check: "2027-01-02" }] },
-    f("f1", "a", { title: "Follow up: Get data #q1", notes: "called twice", steps: [{ title: "call", done: true }, { title: "email", done: false }] }),
-    f("f2", "a", { title: "Ask Kim instead", due: null, myDay: "2026-12-30", remind: "2027-01-04T09:00" }),
-    f("f3", "f1"), // a follow-up of a follow-up goes on the task at the top
-    f("done", "a", { done: true }), f("gone", "nope"),
-    { id: "b", title: "B", done: true }, f("late", "b"),
-    f("x", "y"), f("y", "x"), // a hand-made loop
-    { id: "c", title: "C", notes: "" },
-  ];
-  const before = JSON.stringify(tasks);
-  assert.deepEqual(oldFollowUps(tasks).map((o) => o.f.id + ">" + o.on.id), ["f1>a", "f2>a", "f3>a"]);
-  const out = followUpsToLines(tasks, "2026-12-31", () => "n" + ++k);
-  assert.equal(JSON.stringify(tasks), before); // not changed in place
-  assert.deepEqual(out.map((t) => t.id), ["a", "done", "gone", "b", "late", "x", "y", "c"]);
-  const a = out[0];
-  assert.deepEqual(a.waiting.map((w) => [w.text, w.check]), [["Sam", "2027-01-02"], ["Follow up", "2027-01-05"], ["Ask Kim instead", "2026-12-31"], ["Follow up: f3", "2027-01-05"]]);
-  assert.equal(a.notes, "mine\n[x] call\n[ ] email\ncalled twice");
-  assert.equal(a.myDay, "2026-12-30"); // it was in Focus as a follow-up, so its task is now
-  assert.equal(a.remind, "2027-01-04T09:00");
-  assert.equal(out.at(-1), tasks.at(-1)); // other tasks are untouched
-  assert.equal(oldFollowUps(out).length, 0); // nothing left to convert
 });

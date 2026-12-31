@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!-- Used once, when moving from v11 to v12: turns todo-lite's old follow-up tasks into Waiting lines. Delete it afterwards. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convert follow-ups</title>
+<style>
+  :root { color-scheme: dark; }
+  body { max-width: 560px; margin: 60px auto; padding: 0 20px; font: 15px/1.6 "Aptos", "Segoe UI", system-ui, sans-serif; color: #ededed; background: #000; }
+  h1 { font-size: 22px; }
+  #msg { padding: 14px 16px; background: #161616; border: 1px solid #262626; border-radius: 6px; overflow-wrap: anywhere; }
+  #msg.error { border-color: #ff7b7b; }
+  button { padding: 8px 16px; font: inherit; font-weight: 600; color: #000; background: #5fd4c4; border: 0; border-radius: 6px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+</style>
+</head>
+<body>
+<h1>Convert follow-ups</h1>
+<p>Turns each open follow-up in todo-lite into a Waiting line on its task. Close todo-lite first.</p>
+<p id="msg" role="status">Choose the folder that holds your tasks.json. Nothing changes until you click Convert.</p>
+<button id="go">Choose folder</button>
+<script>
+"use strict";
+// ==DATA START== (tests/convert.test.mjs runs this block)
+// "Follow up: <title> #tags": the title v11 gave a follow-up (the task's title and tags, without its hours).
+function followUpTitle(title) {
+  // Removing one tag or estimate can expose another ("#a#b"), so repeat until nothing changes.
+  let rest = title, prev;
+  do { prev = rest; rest = rest.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#[\p{L}\p{M}\p{N}_-]+/gu, "$1"); } while (rest !== prev);
+  rest = rest.replace(/\s+/g, " ").replace(/ ([.,;:!?])/g, "$1").trim();
+  const tags = new Map(); // one of each tag, case ignored, first spelling kept
+  for (const m of title.matchAll(/(?:^|\s)(#[\p{L}\p{M}\p{N}_-]+)/gu)) if (!tags.has(m[1].toLowerCase())) tags.set(m[1].toLowerCase(), m[1]);
+  const name = /[\p{L}\p{N}]/u.test(rest) ? rest : "task";
+  return ["Follow up: " + name, ...tags.values()].join(" ");
+}
+// Until v12 a nudge was a task of its own, linked by followUpOf. The open ones that can become a waiting line, each with
+// the task it goes on: [{ f, on }]. One whose task is gone or done (or in a hand-made loop) is left as an ordinary task.
+function oldFollowUps(tasks) {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  return tasks.filter((f) => f.followUpOf && !f.done).flatMap((f) => {
+    const seen = new Set([f]);
+    let on = byId.get(f.followUpOf);
+    // A follow-up of a follow-up goes on the task at the top, as the one between becomes a line too.
+    while (on && !on.done && !seen.has(on) && byId.has(on.followUpOf)) { seen.add(on); on = byId.get(on.followUpOf); }
+    return on && !on.done && !seen.has(on) ? [{ f, on }] : [];
+  });
+}
+// The tasks with those follow-ups turned into lines. Whatever else a follow-up held goes to its task: its steps and notes
+// go below the task's notes, being in Focus carries over, and so does its reminder if the task has none.
+function followUpsToLines(tasks, day, makeId) {
+  const olds = oldFollowUps(tasks), gone = new Set(olds.map((o) => o.f));
+  return tasks.filter((t) => !gone.has(t)).map((t) => olds.filter((o) => o.on === t).reduce((n, { f }) => ({
+    ...n,
+    waiting: [...(n.waiting || []), {
+      id: makeId(), text: f.title === followUpTitle(t.title) ? "Follow up" : f.title,
+      check: /^\d{4}-\d\d-\d\d$/.test(f.due) ? f.due : day, // no date: check it today, so it isn't lost
+    }],
+    notes: [n.notes, ...(f.steps || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title), f.notes].filter((x) => x && x.trim()).join("\n"),
+    myDay: [n.myDay, f.myDay].filter(Boolean).sort().at(-1) || null,
+    ...(!n.remind && f.remind && { remind: f.remind, remindSeen: f.remindSeen }),
+  }), t));
+}
+// The tasks in the text of tasks.json. Throws if anything isn't as expected, so nothing is changed.
+function parseTasks(text) {
+  if (!text.trim()) throw new Error("tasks.json is empty");
+  const data = JSON.parse(text);
+  if (!Array.isArray(data.lists) || !Array.isArray(data.tasks)) throw new Error("tasks.json is missing lists or tasks");
+  if (!data.tasks.every((t) => t && t.id && typeof t.title === "string")) throw new Error("a task in tasks.json has no id or title");
+  return data;
+}
+// ==DATA END==
+
+const FILE = "tasks.json", $ = (id) => document.getElementById(id);
+const TEST_MODE = new URLSearchParams(location.search).has("test"); // the same made-up tasks as tasks.html?test
+const say = (msg, isError = false) => { $("msg").textContent = msg; $("msg").className = isError ? "error" : ""; };
+const many = (n) => `${n} open follow-up${n === 1 ? "" : "s"}`;
+const read = async (h) => (await h.getFile()).text();
+async function write(h, text) {
+  const w = await h.createWritable();
+  await w.write(text);
+  await w.close();
+}
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+let dir = null;
+
+// Copies the text to backups\tasks-before-waiting.json, a name todo-lite's 7-day cleanup leaves alone. A different copy
+// already there is kept (this one gets -2, -3...). Throws unless the copy reads back the same.
+async function backUp(text) {
+  const bdir = await dir.getDirectoryHandle("backups", { create: true });
+  for (let n = 1; ; n++) {
+    const name = `tasks-before-waiting${n > 1 ? "-" + n : ""}.json`;
+    const h = await bdir.getFileHandle(name, { create: true });
+    const have = await read(h);
+    if (have && have !== text) continue;
+    if (!have) await write(h, text);
+    if (await read(h) !== text) throw new Error("the backup does not match");
+    return name;
+  }
+}
+
+async function choose() {
+  try {
+    dir = TEST_MODE ? await navigator.storage.getDirectory() : await window.showDirectoryPicker({ id: "todo-lite", mode: "readwrite" });
+    const tasks = parseTasks(await read(await dir.getFileHandle(FILE))).tasks;
+    const n = oldFollowUps(tasks).length, rest = tasks.filter((t) => t.followUpOf && !t.done).length - n;
+    const left = rest ? ` ${many(rest)} with no open task will stay as ${rest === 1 ? "an ordinary task" : "ordinary tasks"}.` : "";
+    if (!n) return say(`There is nothing to convert in "${dir.name}".${left}`);
+    say(`Found ${many(n)} to convert in "${dir.name}".${left} Convert backs up tasks.json first.`);
+    $("go").textContent = "Convert";
+    $("go").onclick = convert;
+  } catch (e) {
+    if (e.name !== "AbortError") say(`Could not read ${FILE} in that folder (${e.message}). Nothing was changed.`, true);
+  }
+}
+
+async function convert() {
+  $("go").disabled = true;
+  let backup = "", writing = false;
+  try {
+    const h = await dir.getFileHandle(FILE);
+    const before = await read(h), data = parseTasks(before), n = oldFollowUps(data.tasks).length;
+    backup = await backUp(before);
+    const after = JSON.stringify({ ...data, tasks: followUpsToLines(data.tasks, today(), () => crypto.randomUUID()) }, null, 2) + "\n";
+    if (await read(h) !== before) throw new Error("tasks.json changed just now; close todo-lite");
+    writing = true;
+    await write(h, after);
+    if (await read(h) !== after) throw new Error("tasks.json did not read back as written");
+    say(`Done: ${many(n)} converted. Open todo-lite and look at Waiting. Your tasks from before are in backups\\${backup}. You can delete this page now.`);
+    $("go").hidden = true;
+  } catch (e) {
+    say(writing ? `Something went wrong while saving (${e.message}). Check your tasks in todo-lite. Your tasks from before are in backups\\${backup}.`
+      : `Nothing was converted (${e.message}). Click Convert to try again.`, true);
+    $("go").disabled = false;
+  }
+}
+
+if (window.showDirectoryPicker || TEST_MODE) $("go").onclick = choose;
+else { say("Open this page in Microsoft Edge or Google Chrome.", true); $("go").hidden = true; }
+</script>
+</body>
+</html>

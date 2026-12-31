@@ -59,9 +59,6 @@
   /* Reminders that are due, above the list */
   #reminders { position: sticky; top: -28px; z-index: 1; max-height: 40vh; overflow-y: auto; margin-bottom: 18px; background: var(--accentBg); border: 1px solid var(--accent); border-radius: 6px; padding: 6px 8px 6px 14px; }
   #reminders[hidden] { display: none; }
-  #convertNote { margin-bottom: 18px; padding: 10px 14px; background: var(--card); border: 1px solid var(--accent); border-radius: 6px; }
-  #convertNote[hidden] { display: none; }
-  #convertNote p { margin: 0 0 8px; overflow-wrap: anywhere; }
   #reminders .row span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   #reminders .when { flex: none !important; color: var(--muted); }
   #reminders .linkBtn { color: var(--accent); }
@@ -199,7 +196,6 @@
 
   <main id="main">
     <div id="reminders" role="status" hidden></div>
-    <div id="convertNote" role="status" hidden><p id="convertMsg"></p><button class="primary" id="convertBtn"></button></div>
     <div id="viewHeader">
       <h1 id="viewTitle"></h1>
       <span id="viewSub"></span>
@@ -519,17 +515,6 @@ function nextWorkday(day) {
   while (t.getDay() === 0 || t.getDay() === 6) t.setDate(t.getDate() + 1);
   return dateKey(t);
 }
-// "Follow up: <title> #tags": the title v11 gave a follow-up (the task's title and tags, without its hours).
-function followUpTitle(title) {
-  // Removing one tag or estimate can expose another ("#a#b"), so repeat until nothing changes.
-  let rest = title, prev;
-  do { prev = rest; rest = rest.replace(/\(~[^)]*\)/g, "").replace(/(^|\s)#[\p{L}\p{M}\p{N}_-]+/gu, "$1"); } while (rest !== prev);
-  rest = rest.replace(/\s+/g, " ").replace(/ ([.,;:!?])/g, "$1").trim();
-  const tags = new Map(); // one of each tag, case ignored, first spelling kept
-  for (const m of title.matchAll(/(?:^|\s)(#[\p{L}\p{M}\p{N}_-]+)/gu)) if (!tags.has(m[1].toLowerCase())) tags.set(m[1].toLowerCase(), m[1]);
-  const name = /[\p{L}\p{N}]/u.test(rest) ? rest : "task";
-  return ["Follow up: " + name, ...tags.values()].join(" ");
-}
 // A week from a "YYYY-MM-DD" date, moved to Monday if that falls on a weekend.
 const inAWeek = (day) => { const [y, m, d] = day.split("-").map(Number); return nextWorkday(dateKey(new Date(y, m - 1, d + 6))); };
 const dateKey = (t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
@@ -550,30 +535,6 @@ const gotIt = (t, line, day) => ({
   waiting: waitsOf(t).filter((w) => w !== line),
   notes: `${day.split("-").slice(1).map(Number).join("/")}: got it: ${line.text}` + (t.notes ? "\n" + t.notes : ""),
 });
-// Until v12 a nudge was a task of its own, linked by followUpOf. The open ones that can become a waiting line, each with
-// the task it goes on: [{ f, on }]. One whose task is gone or done (or in a hand-made loop) is left as an ordinary task.
-function oldFollowUps(tasks) {
-  const byId = new Map(tasks.map((t) => [t.id, t]));
-  return tasks.filter((f) => f.followUpOf && !f.done).flatMap((f) => {
-    const seen = new Set([f]);
-    let on = byId.get(f.followUpOf);
-    // A follow-up of a follow-up goes on the task at the top, as the one between becomes a line too.
-    while (on && !on.done && !seen.has(on) && byId.has(on.followUpOf)) { seen.add(on); on = byId.get(on.followUpOf); }
-    return on && !on.done && !seen.has(on) ? [{ f, on }] : [];
-  });
-}
-// The tasks with those follow-ups turned into lines. Whatever else a follow-up held goes to its task: its steps and notes
-// go below the task's notes, being in Focus carries over, and so does its reminder if the task has none.
-function followUpsToLines(tasks, day, makeId) {
-  const olds = oldFollowUps(tasks), gone = new Set(olds.map((o) => o.f));
-  return tasks.filter((t) => !gone.has(t)).map((t) => olds.filter((o) => o.on === t).reduce((n, { f }) => ({
-    ...n,
-    waiting: [...waitsOf(n), ...readWaits([{ text: f.title === followUpTitle(t.title) ? "Follow up" : f.title, check: f.due }], day, makeId)],
-    notes: [n.notes, ...(f.steps || []).map((s) => (s.done ? "[x] " : "[ ] ") + s.title), f.notes].filter((x) => x && x.trim()).join("\n"),
-    myDay: [n.myDay, f.myDay].filter(Boolean).sort().at(-1) || null,
-    ...(!n.remind && f.remind && { remind: f.remind, remindSeen: f.remindSeen }),
-  }), t));
-}
 // Moves task `id` to just before (or after) task `targetId`. One order serves every view, so Focus and the lists stay in step.
 function moveTask(tasks, id, targetId, after) {
   const from = tasks.findIndex((t) => t.id === id);
@@ -937,62 +898,6 @@ async function pruneBackups(bdir) {
     console.warn("Could not remove old backups", e);
   }
 }
-
-// ---------- old follow-ups ----------
-// Before old follow-ups are converted, tasks.json is copied as it is on disk to backups\tasks-before-waiting.json, which
-// pruneBackups leaves alone. A different copy already there is kept (this one gets -2, -3...). Throws unless the copy reads back right.
-async function copyBeforeConvert() {
-  const read = async (h) => (await h.getFile()).text();
-  const text = await read(await dir.getFileHandle(FILE));
-  const bdir = await dir.getDirectoryHandle("backups", { create: true });
-  for (let n = 1; ; n++) {
-    const name = `tasks-before-waiting${n > 1 ? "-" + n : ""}.json`;
-    const fh = await bdir.getFileHandle(name, { create: true });
-    const have = await read(fh);
-    if (have && have !== text) continue;
-    if (!have) {
-      const w = await fh.createWritable();
-      await w.write(text);
-      await w.close();
-    }
-    if (!text || await read(fh) !== text) throw new Error("the copy does not match");
-    return name;
-  }
-}
-
-let convertBusy = false, convertMsg = "", converted = false; // convertMsg: what happened, until you click OK
-function renderConvert() {
-  const n = oldFollowUps(data.tasks).length, rest = data.tasks.filter((t) => t.followUpOf && !t.done).length - n;
-  $("convertNote").hidden = !n && !converted;
-  $("convertMsg").textContent = convertMsg || `Follow-ups are now Waiting lines on their task. You have ${n} open follow-up${n === 1 ? "" : "s"} to convert.` +
-    (rest ? ` ${rest} more ${rest === 1 ? "has" : "have"} no open task, so ${rest === 1 ? "it stays an ordinary task" : "they stay ordinary tasks"}.` : "") +
-    " Your tasks are copied to the backups folder first.";
-  $("convertBtn").textContent = converted ? "OK" : "Convert";
-  $("convertBtn").disabled = convertBusy;
-}
-$("convertBtn").onclick = async () => {
-  if (converted) { converted = false; convertMsg = ""; renderConvert(); return; }
-  if (convertBusy || readOnly) return;
-  convertBusy = true; renderConvert();
-  try {
-    // Save any last edit first, so the copy has it.
-    if (dirty) { clearTimeout(saveTimer); saveTimer = null; queueWrite(); }
-    await writeChain;
-    if (dirty || readOnly) throw new Error("your last change is not saved yet");
-    const name = await copyBeforeConvert();
-    if (readOnly) throw new Error("the page is waiting for your choice");
-    const olds = oldFollowUps(data.tasks), n = olds.length;
-    selectedId = olds.find((o) => o.f.id === selectedId)?.on.id || selectedId;
-    data.tasks = followUpsToLines(data.tasks, today(), newId);
-    converted = true;
-    convertMsg = `Converted ${n} follow-up${n === 1 ? "" : "s"}. They are on the Waiting page. Your tasks from before are in backups\\${name}.`;
-    save();
-  } catch (e) {
-    convertMsg = `Nothing was converted: the copy could not be made (${e.message}). Click Convert to try again.`;
-  }
-  convertBusy = false;
-  render();
-};
 
 // The status line at the bottom of the sidebar. A message screen sets it too (see gate), so it is current
 // while the screen is up and the moment the screen goes.
@@ -1479,7 +1384,6 @@ function waitRow({ t, w }) {
 }
 
 function renderMain() {
-  renderConvert();
   const isList = view.type === "list";
   const list = isList ? listById(view.id) : null;
   $("viewTitle").textContent = view.type === "myday" ? "Focus" : view.type === "planned" ? "Planned" : view.type === "waiting" ? "Waiting" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
