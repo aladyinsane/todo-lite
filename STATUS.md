@@ -6,13 +6,13 @@ A simple Microsoft To Do lookalike for work: one HTML file opened in Edge, data 
 
 ## Waiting on Lauren
 
-- At work: Copy v11's `tasks.html` over the old one (leave `tasks.json` alone), set a reminder two minutes ahead and switch windows. Check: the sidebar says v11, and an Edge notification or the banner shows. After a few days, say whether the pin icon costs the title too much space, and whether the pin should carry over when a pinned repeating task is completed (now it doesn't).
+- At work: In v11 (copied to work by 2026-12-30), set a reminder two minutes ahead and switch windows. Check: the sidebar says v11, and an Edge notification or the banner shows. After a few days, say whether the pin icon costs the title too much space, and whether the pin should carry over when a pinned repeating task is completed (now it doesn't).
 
 ## In progress
 
 - At work: Lauren is trying set times in v10, lists unchanged: plan the day each morning, log status midday and evening. Next: when Lauren is ready, they say how it went.
-- v12, Start focus (steps written 2026-12-30, waiting for Lauren's OK; nothing built). Why: after the morning review, looking at This Week, Later or Waiting On makes Lauren distrust what they chose for Focus.
-  1. **Start focus** button in Focus. Produces: a switch that stays on through a reload and turns off by itself the next day, even if the page stayed open; clicking it again ends it early. Check: turn it on, reload, it's still on.
+- v12, Start focus (steps written 2026-12-30, OK'd by Lauren the same day; branch `v12`, worktree `C:\dev\todo-lite-wt\v12`). Why: after the morning review, looking at This Week, Later or Waiting On makes Lauren distrust what they chose for Focus.
+  1. (Built 2026-12-30, waiting for Lauren's try.) **Start focus** button in Focus. Produces: a switch that stays on through a reload and turns off by itself the next day, even if the page stayed open; clicking it again ends it early. Check: turn it on, reload, it's still on.
   2. Blur every page except Focus and Search while it's on. Produces: lists, Planned, tags and Untagged blur; names and counts in the sidebar stay readable; the page says "You chose N things for Focus" with **Back to Focus** and **Show anyway** (until you leave that page). Check: click Later, then Show anyway, then leave and come back: it's blurred again.
   3. New asks stay out of Focus while it's on. Produces: a task typed in Focus goes only to the top list (Inbox) and a short note says so; today it also joins Focus. Check: type one; it's in Inbox and not in Focus.
   4. Docs and version. Produces: README, "Start focus" as the last morning step in `docs/reviews.md`, and v12 in the sidebar. Check: the morning steps read right.
