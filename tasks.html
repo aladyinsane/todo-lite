@@ -74,6 +74,12 @@
   #focusBtn { flex: none; border: 1px solid var(--accent); color: var(--accent); padding: 4px 12px; }
   #focusBtn[hidden] { display: none; }
   #focusBtn.on { background: var(--accentBg); }
+  /* While focus is on, the tasks on every page but Focus and Search are blurred. */
+  #blurNote { margin: 18px 0; padding: 18px; text-align: center; background: var(--accentBg); border: 1px solid var(--accent); border-radius: 6px; }
+  #blurNote[hidden] { display: none; }
+  #blurNote p { margin: 0 0 12px; font-size: 16px; }
+  #blurNote .linkBtn { margin-left: 8px; }
+  #main.blurred #openTasks, #main.blurred #completedBox { filter: blur(8px); opacity: .6; user-select: none; }
   #addTask { margin: 18px 0 10px; }
   #addTask input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
   #addTask input:focus { border-color: var(--accent); }
@@ -184,6 +190,7 @@
       <button class="linkBtn" id="deleteList">Delete list</button>
     </div>
     <form id="addTask"><input placeholder="+ Add a task" aria-label="Add a task"></form>
+    <div id="blurNote" hidden><p id="blurMsg"></p><button class="primary" id="blurBack">Back to Focus</button><button class="linkBtn" id="blurShow">Show anyway</button></div>
     <ul class="tasks" id="openTasks"></ul>
     <details id="completedBox"><summary>Completed <span id="doneCount"></span></summary><button class="linkBtn" id="archiveBtn" hidden></button><ul class="tasks" id="doneTasks"></ul></details>
   </main>
@@ -582,6 +589,9 @@ function nextRemind(remind, due, newDue, day) {
   const r = date + remind.slice(10);
   return { remind: r, remindSeen: date < day ? r : null };
 }
+// While focus is on, every page is blurred except Focus, Search and the page you chose to show anyway.
+const isBlurred = (on, view, shownAnyway) => on && view.type !== "myday" && view.type !== "search" && view !== shownAnyway;
+const blurText = (n) => (n ? `You chose ${n} thing${n === 1 ? "" : "s"} for Focus.` : "Nothing is left in Focus.");
 // ==DATA END==
 
 // ---------- storage ----------
@@ -1105,6 +1115,7 @@ const focusOn = () => localStorage.getItem("todo-lite-focusOn") === today();
 function setFocusOn(on) {
   if (on) localStorage.setItem("todo-lite-focusOn", today()); else localStorage.removeItem("todo-lite-focusOn");
 }
+let shownAnyway = null; // the view (the same object) that Show anyway was clicked on, until you leave it
 // Focus was called My Day until v11; the saved fields keep their old names (myDay, myDayOff).
 // Focus: tasks added to it (they stay until removed or completed), plus open tasks due today or
 // overdue (worked out, not saved); completed ones show under Completed on the day they were completed.
@@ -1378,6 +1389,13 @@ function renderMain() {
   $("focusBtn").textContent = on ? "Focus is on · End" : "Start focus";
   $("focusBtn").title = on ? "Ends focus now. It also ends by itself tomorrow." : "Turns focus on for the rest of today";
 
+  if (shownAnyway !== view) shownAnyway = null;
+  const blurred = isBlurred(on, view, shownAnyway);
+  $("main").classList.toggle("blurred", blurred);
+  $("openTasks").inert = $("completedBox").inert = blurred; // no clicks, Tab or screen reader either
+  $("blurNote").hidden = !blurred;
+  $("blurMsg").textContent = blurText(data.tasks.filter((t) => inMyDay(t) && !t.done).length);
+
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
   const sub = [view.type === "myday" ? new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) : "", hoursLine(open)];
@@ -1499,6 +1517,8 @@ function render() {
 }
 
 $("focusBtn").onclick = () => { setFocusOn(!focusOn()); renderMain(); };
+$("blurBack").onclick = () => go({ type: "myday" });
+$("blurShow").onclick = () => { shownAnyway = view; renderMain(); };
 
 function go(v) {
   view = v;

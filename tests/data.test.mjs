@@ -10,7 +10,7 @@ process.env.TZ = "America/New_York";
 
 const html = readFileSync(new URL("../tasks.html", import.meta.url), "utf8");
 const block = html.match(/\/\/ ==DATA START==[\s\S]*?\/\/ ==DATA END==/)[0];
-const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind };")();
+const { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText } = new Function(block + "\nreturn { archiveYear, listIdOrFirst, stepLines, taskLines, hoursOf, hoursLine, copilotText, nextWorkday, followUpTitle, withoutOpenFollowUps, inAWeek, nextFollowUp, moveTask, nestFollowUps, followUpShown, addLogLine, plannedGroup, remindPending, dueReminders, firstRemind, nextRemind, isBlurred, blurText };")();
 
 test("the time zone is set (else the archive tests below prove nothing)", () => {
   assert.equal(new Date("2027-01-01T03:00:00.000Z").getFullYear(), 2026);
@@ -264,4 +264,24 @@ test("Reminders: the next copy keeps the time and the days from its due date", (
   // Ticking off Monday's on Wednesday makes Tuesday's: already past, so it stays quiet.
   assert.equal(nextRemind("2027-01-04T12:00", "2027-01-04", "2027-01-05", "2027-01-06").remindSeen, "2027-01-05T12:00");
   assert.deepEqual(nextRemind(null, "2027-01-05", "2027-01-06", "2027-01-05"), { remind: null, remindSeen: null });
+});
+
+test("blur: only while focus is on, and never Focus or Search", () => {
+  const list = { type: "list", id: "a" };
+  assert.equal(isBlurred(false, list, null), false);
+  assert.equal(isBlurred(true, { type: "myday" }, null), false);
+  assert.equal(isBlurred(true, { type: "search", q: "x" }, null), false);
+  for (const v of [list, { type: "planned" }, { type: "tag", tag: "x" }, { type: "untagged" }]) assert.equal(isBlurred(true, v, null), true);
+});
+
+test("blur: Show anyway covers that visit only; opening the list again blurs it again", () => {
+  const visit = { type: "list", id: "a" };
+  assert.equal(isBlurred(true, visit, visit), false);
+  assert.equal(isBlurred(true, { type: "list", id: "a" }, visit), true);
+});
+
+test("blur: the message counts what is in Focus", () => {
+  assert.equal(blurText(4), "You chose 4 things for Focus.");
+  assert.equal(blurText(1), "You chose 1 thing for Focus.");
+  assert.equal(blurText(0), "Nothing is left in Focus.");
 });
