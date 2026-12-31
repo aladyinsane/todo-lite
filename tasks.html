@@ -71,6 +71,9 @@
   #viewHeader .spacer { flex: 1; }
   .linkBtn { border: 0; background: none; color: var(--muted); padding: 4px 8px; border-radius: 6px; }
   .linkBtn:hover { background: var(--hover); color: var(--text); }
+  #focusBtn { flex: none; border: 1px solid var(--accent); color: var(--accent); padding: 4px 12px; }
+  #focusBtn[hidden] { display: none; }
+  #focusBtn.on { background: var(--accentBg); }
   #addTask { margin: 18px 0 10px; }
   #addTask input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); }
   #addTask input:focus { border-color: var(--accent); }
@@ -176,6 +179,7 @@
       <h1 id="viewTitle"></h1>
       <span id="viewSub"></span>
       <span class="spacer"></span>
+      <button class="linkBtn" id="focusBtn"></button>
       <button class="linkBtn" id="renameList">Rename list</button>
       <button class="linkBtn" id="deleteList">Delete list</button>
     </div>
@@ -1095,6 +1099,12 @@ function setPin(id) {
   pinnedId = id;
   if (id) localStorage.setItem("todo-lite-pinned", id); else localStorage.removeItem("todo-lite-pinned");
 }
+// Start focus: on for the day it was started. Only that date is kept (in this browser, not in tasks.json),
+// so it survives a reload and is off again the next day without anything having to turn it off.
+const focusOn = () => localStorage.getItem("todo-lite-focusOn") === today();
+function setFocusOn(on) {
+  if (on) localStorage.setItem("todo-lite-focusOn", today()); else localStorage.removeItem("todo-lite-focusOn");
+}
 // Focus was called My Day until v11; the saved fields keep their old names (myDay, myDayOff).
 // Focus: tasks added to it (they stay until removed or completed), plus open tasks due today or
 // overdue (worked out, not saved); completed ones show under Completed on the day they were completed.
@@ -1362,6 +1372,11 @@ function renderMain() {
   $("viewTitle").textContent = view.type === "myday" ? "Focus" : view.type === "planned" ? "Planned" : view.type === "tag" ? "#" + view.tag : view.type === "untagged" ? "Untagged" : view.type === "search" ? `Search: "${view.q}"` : list.name;
   $("renameList").hidden = $("deleteList").hidden = !isList;
   $("addTask").hidden = view.type === "search";
+  const on = focusOn();
+  $("focusBtn").hidden = view.type !== "myday";
+  $("focusBtn").className = "linkBtn" + (on ? " on" : "");
+  $("focusBtn").textContent = on ? "Focus is on · End" : "Start focus";
+  $("focusBtn").title = on ? "Ends focus now. It also ends by itself tomorrow." : "Turns focus on for the rest of today";
 
   const tasks = tasksInView();
   const open = tasks.filter((t) => !t.done);
@@ -1482,6 +1497,8 @@ function render() {
   renderDetail();
   checkReminders();
 }
+
+$("focusBtn").onclick = () => { setFocusOn(!focusOn()); renderMain(); };
 
 function go(v) {
   view = v;
